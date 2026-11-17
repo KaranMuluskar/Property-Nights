@@ -7,6 +7,29 @@ function rollAndMove(game:Game,dice:[number,number]){
   return rolled.phase==='move'?act(rolled,'a',{type:'move'}):rolled;
 }
 
+it('resumes separate event decks after reload and wraps each after card sixteen',()=>{
+  let game=started();
+  const spaces=board(40);
+  const landOn=(event:'chance'|'community')=>{
+    const index=spaces.findIndex(space=>space.event===event);
+    game.players[0].position=index-2;
+    game.phase='roll';
+    game.doubles=0;
+    game=rollAndMove(game,[1,1]);
+  };
+  game.eventDecks={chance:15,community:8};
+  landOn('chance');
+  expect(game.players[0].position).toBe(0);
+  expect(game.eventDecks).toEqual({chance:0,community:8});
+  game=JSON.parse(JSON.stringify(game));
+  landOn('community');
+  expect(game.history[0]).toContain('Community Chest: Collect proceeds');
+  expect(game.eventDecks).toEqual({chance:0,community:9});
+  landOn('chance');
+  expect(game.history[0]).toContain('Chance: A generous neighbor');
+  expect(game.eventDecks).toEqual({chance:1,community:9});
+});
+
 describe('WP-2 movement and voting',()=>{
   it('preserves the rolled result across save/reload and only lets the active player move once',()=>{
     const rolled=act(started(),'a',{type:'roll'},()=>[2,3]);

@@ -58,7 +58,7 @@ function returnToGame(room:string|null,error?:string){
 }
 
 app.get('/api/me',(req,res)=>res.set('Cache-Control','no-store').json(me(req.headers.cookie)));
-app.get('/api/auth/options',(req,res)=>res.json({google:googleEnabled,local:localLoginAvailable(req)}));
+app.get('/api/auth/options',(req,res)=>res.json({google:googleEnabled,local:localLoginAvailable(req),callbackUrl:base+'/api/auth/google/callback'}));
 
 app.get('/api/auth/google',async(req,res)=>{
   const room=lobbyCode(req.query.game);

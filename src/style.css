@@ -54,6 +54,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @keyframes table-flash{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:720px){.transaction-flash{top:67px;font-size:.82rem;padding:9px 13px}}
 .board-view{position:relative}
+.brand-home{color:inherit;text-decoration:none}
+.brand-home:hover .brand-mark{color:#ffe3a8}
+.brand-home:focus-visible{outline:2px solid #edcb87;outline-offset:4px;border-radius:4px}
+.google-setup{margin:12px 0 18px;text-align:left}
+.google-setup summary{cursor:pointer;color:#ffe2a4;font-weight:700}
+.google-setup ol{margin:12px 0 0;padding-left:21px;list-style:decimal;font-size:.85rem;line-height:1.55}
+.google-setup li+li{margin-top:8px}
+.google-setup .primary,.login-card .google-setup a{display:inline;padding:0;color:#ffe2a4;text-decoration:underline}
+.google-setup input{width:100%;margin-top:6px;font-family:monospace;font-size:.75rem}
 .market-panel{display:grid;gap:14px;font-size:.84rem}
 .market-panel section,.loans article,.recovery{display:grid;gap:7px;padding-top:12px;border-top:1px solid #b6896452}
 .market-panel h3,.loans h3{margin:0;color:#f0d6a4;font-size:1rem}

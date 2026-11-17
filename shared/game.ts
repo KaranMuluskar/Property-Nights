@@ -1,3 +1,4 @@
+import {eventCards,type EventDeck} from './eventCards.js';
 import {
   balance,bankValue,changeCash,charge,collectInstallments,deed,discountRent,earlyRepay,economy,
   executeAgreement,groupOf,lookupPlayer,normalizeTerms,pledged,recordPurchase,sameUnit,sellToBank,settleDebt,
@@ -9,7 +10,7 @@ export type Profile={id:string;name:string;avatar:string;photo?:string;color:str
 export type Player={id:string;name:string;avatar:string;photo?:string;color:string;token:string;cash:number;position:number;jail:number;freeCard:number;bankrupt:boolean;ready:boolean;connected:boolean};
 export type Config={size:Size;theme:Theme;startingBalance:number;goReward:number;incomeTax:number;superTax:number;negotiationInterval:number;auctionApproval:number;debtLimit:number;ending:'host'|'rounds'|'sellout';finalRound:number;banker:string;maxPlayers:number};
 export type Pending={type:'purchase';space:number}|AuctionVote|Auction|null;
-export type Game={id:string;host:string;status:'lobby'|'playing'|'finished';config:Config;players:Player[];turn:number;phase:'roll'|'move'|'resolve'|'end'|'negotiation';economy?:Economy;winnerMembers?:string[];pending:Pending;lastRoll:[number,number]|null;doubles:number;extraRoll:boolean;ownership:Record<string,string>;buildings:Record<string,number>;history:string[];deck:number;winner:string|null;version:number};
+export type Game={id:string;host:string;status:'lobby'|'playing'|'finished';config:Config;players:Player[];turn:number;phase:'roll'|'move'|'resolve'|'end'|'negotiation';economy?:Economy;winnerMembers?:string[];pending:Pending;lastRoll:[number,number]|null;doubles:number;extraRoll:boolean;ownership:Record<string,string>;buildings:Record<string,number>;history:string[];deck:number;eventDecks?:Record<EventDeck,number>;winner:string|null;version:number};
 export const defaultConfig:Config={size:40,theme:'thane',startingBalance:12000000,goReward:2000000,incomeTax:2000000,superTax:1000000,negotiationInterval:3,auctionApproval:75,debtLimit:2_000_000,ending:'host',finalRound:12,banker:'',maxPlayers:10};
 export function createGame(id:string,host:Profile):Game{return {id,host:host.id,status:'lobby',config:{...defaultConfig,banker:host.id},players:[fromProfile(host)],turn:0,phase:'roll',pending:null,lastRoll:null,doubles:0,extraRoll:false,ownership:{},buildings:{},history:[],deck:0,winner:null,version:0};}
 export function fromProfile(p:Profile):Player{return{id:p.id,name:p.name,avatar:p.avatar,color:p.color,token:p.token,cash:0,position:0,jail:0,freeCard:0,bankrupt:false,ready:false,connected:false};}
@@ -95,7 +96,28 @@ function recordRoll(g:Game,p:Player,dice:[number,number]){
   g.phase='move';
 }
 
-function land(g:Game,p:Player,dice:number,depth=0){if(depth>3)return;const s=spaces(g)[p.position];if(asset(s)){const owner=g.ownership[s.id];if(!owner){if(balance(g,p)<s.price!||economy(g).resale.includes(s.id)){offerAuctionVote(g,p.position,p.id);return;}g.pending={type:'purchase',space:p.position};g.phase='resolve';note(g,`${p.name} may buy ${s.names[g.config.theme==='london'?0:1]}.`);}else if(owner!==p.id){const receiver=g.players.find(x=>x.id===owner)!;pay(g,p,receiver,pledged(g,s.id)?0:discountRent(g,rent(g,s,dice),p.id,owner,s.id),name(s,g.config.theme));}}else if(s.kind==='jail'){note(g,`${p.name} is just visiting jail.`);}else if(s.kind==='gotojail'){sendToJail(g,p);note(g,`${p.name} went to jail.`);}else if(s.kind==='incomeTax'||s.kind==='superTax'){pay(g,p,null,s.kind==='incomeTax'?g.config.incomeTax:g.config.superTax,name(s,g.config.theme));}else if(s.kind==='event'){const cards=[['A generous neighbor sends a gift.',200000],['Street festival prize!',500000],['Home repairs are due.',-300000],['Collect a travel rebate.',400000],['City maintenance fee.',-200000],['Take a scenic trip to GO.',0],['A free pass from jail.',0],['Go directly to jail.',0]] as const;const idx=g.deck++%cards.length;const [description,value]=cards[idx];note(g,`${p.name}: ${description}`);if(idx===5){p.position=0;payGo(g,p);}else if(idx===6)p.freeCard++;else if(idx===7){sendToJail(g,p);}else if(value>0)changeCash(g,p,value);else pay(g,p,null,-value,description);} }
+function drawEventCard(g:Game,p:Player,deck:EventDeck){
+  // Existing saves carried one cursor for the old eight-card rotation.
+  const legacyCursor=g.deck%8;
+  const cursors=g.eventDecks??={chance:legacyCursor,community:legacyCursor};
+  const cards=eventCards[deck];
+  const index=cursors[deck]%cards.length;
+  const card=cards[index];
+  cursors[deck]=(index+1)%cards.length;
+  const label=deck==='chance'?'Chance':'Community Chest';
+  note(g,`${p.name} drew ${label}: ${card.text}`);
+  switch(card.effect){
+    case 'go':p.position=0;payGo(g,p);break;
+    case 'jail':sendToJail(g,p);break;
+    case 'jailPass':p.freeCard++;break;
+    case 'cash':
+      if(card.amount>0)changeCash(g,p,card.amount);
+      else pay(g,p,null,-card.amount,label);
+      break;
+  }
+}
+
+function land(g:Game,p:Player,dice:number,depth=0){if(depth>3)return;const s=spaces(g)[p.position];if(asset(s)){const owner=g.ownership[s.id];if(!owner){if(balance(g,p)<s.price!||economy(g).resale.includes(s.id)){offerAuctionVote(g,p.position,p.id);return;}g.pending={type:'purchase',space:p.position};g.phase='resolve';note(g,`${p.name} may buy ${s.names[g.config.theme==='london'?0:1]}.`);}else if(owner!==p.id){const receiver=g.players.find(x=>x.id===owner)!;pay(g,p,receiver,pledged(g,s.id)?0:discountRent(g,rent(g,s,dice),p.id,owner,s.id),name(s,g.config.theme));}}else if(s.kind==='jail'){note(g,`${p.name} is just visiting jail.`);}else if(s.kind==='gotojail'){sendToJail(g,p);note(g,`${p.name} went to jail.`);}else if(s.kind==='incomeTax'||s.kind==='superTax'){pay(g,p,null,s.kind==='incomeTax'?g.config.incomeTax:g.config.superTax,name(s,g.config.theme));}else if(s.kind==='event'){drawEventCard(g,p,s.event==='community'?'community':'chance');}}
 function next(g:Game){
   const e=economy(g),player=active(g);
   if(!e.roundTurns.includes(player.id))e.roundTurns.push(player.id);
