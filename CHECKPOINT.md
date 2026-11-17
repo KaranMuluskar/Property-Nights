@@ -1,0 +1,33 @@
+# Property Nights checkpoint — 2026-11-16
+
+## Completed
+
+- Preserved the existing server-authoritative game, saved matches, 40/52-space layouts, 2d6 turns, purchases, rent, taxes, houses, and multiplayer flow.
+- Restyled the game as a burgundy tabletop with emerald felt, a walnut frame, warm lighting, wooden tile edges, and an engraved-style Property Nights center.
+- Kept horizontal property bands and location-specific SVG art. Added compact raised location emblems to the 3D property tiles and original miniature scenes for special spaces.
+- Added High, Medium, and Low graphics choices. Auto mode starts from browser capability and can step down when visible-frame cadence is low. Low mode uses a static canvas board and skips the large 3D bundle.
+- Added Low mode zoom, drag panning, and a separate accessible tap target for every board space. The deed hand includes property art; purchases and payments show brief visual feedback.
+- Corrected theme-specific names in new purchase, rent, auction, and building history. Existing Thane history is translated for display without altering saved records.
+
+## Verification
+
+- `pnpm.cmd build` passed. The Low mode entry bundle is about 95 KB gzip; the optional 3D board bundle is about 298 KB gzip.
+- `pnpm.cmd test` passed: 7 tests, including 2d6 movement, double-six bonus, taxes, purchases, rent, and a Thane purchase-history name assertion.
+- `pnpm.cmd exec tsx tests/smoke.ts` passed with two clients, server-generated dice, synchronization, and saved-game reload.
+- Inspected 40- and 52-space boards in the browser. Four representative property tap targets, one on each side, opened the correct deed on each board. A zoomed and panned 52-space tile also opened correctly.
+- Inspected a simulated 390×844 phone viewport in Low and High modes, including the deed hand. This was browser viewport simulation, not a physical phone test.
+- Confirmed a saved Thane purchase now displays as Louiswadi in the activity panel.
+
+## Remaining limitations
+
+- The architectural emblems are lightweight procedural miniatures. Additional art direction and per-location sculpting would improve the most similar locations.
+- Physical phone performance and touch behavior have not been measured. Auto mode uses frame cadence rather than a device-specific benchmark.
+- London visual inspection in a live match and an actual physical-device frame-rate measurement remain open.
+
+## Exact next step
+
+Start a London-themed test match on both 40- and 52-space boards, inspect tile art and names at practical zoom, then profile a physical midrange phone in High, Medium, and Low modes and tune the auto-mode thresholds from those measurements.
+
+## Credit guard
+
+Live Codex usage tool reported 2,372.46908 credits at the last check, above the required 2,100-credit stop point. Recheck the live balance before resuming work; stop and checkpoint at or below 2,100.

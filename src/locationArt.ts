@@ -38,3 +38,5 @@ function scene(m:Motif,v:number){switch(m){
  case 'market':return `${p('M10 107H230M25 54H215L203 38H37L25 54M31 55L41 72H59L69 55L79 72H97L107 55L117 72H135L145 55L155 72H173L183 55L193 72H211')}${[43,93,143,193].map(x=>r(x,73,25,31)).join('')}`;
  }}
 export function locationSvg(id:string,theme:Theme,accent:string){const [motif,variant]=(theme==='thane'?thane:london)[id]||['street',1];return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 135" width="720" height="405"><rect width="240" height="135" fill="none"/><path d="M18 128H222" stroke="${accent}" stroke-width="8" opacity=".55"/><g fill="none" stroke="#172b2c" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round">${scene(motif,variant)}</g><path d="M20 128H220" stroke="#172b2c" stroke-width="3"/></svg>`;}
+export function locationMotif(id:string,theme:Theme):Motif{return ((theme==='thane'?thane:london)[id]||['street',1])[0] as Motif;}
+export function locationVariant(id:string,theme:Theme):number{return ((theme==='thane'?thane:london)[id]||['street',1])[1] as number;}
