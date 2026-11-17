@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {board,colors,money,name} from '../shared/board.js';
 import type {Game} from '../shared/game.js';
+import {paintEventIcon} from './eventArtwork.js';
 import {locationSvg} from './locationArt.js';
 
 import {CORNER_SIZE,tileLayout,tokenLayout} from './boardLayout.js';
@@ -34,7 +35,8 @@ function draw(g:Game,canvas:HTMLCanvasElement){const ctx=canvas.getContext('2d')
       c.font='bold 13px Georgia';c.fillStyle='#25332f';c.fillText('JUST VISITING',0,h*.41,w-6);
     }
     else if(s.kind==='property'){const svg=new Image();svg.onload=()=>{draw(g,canvas)};const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(locationSvg(s.id,g.config.theme,colors[s.group||'']||'#789a90'));const cached=artCache.get(url);if(cached){c.drawImage(cached,-w*.39,-h*.012,w*.78,h*.35);}else if(!pending.has(url)){pending.add(url);svg.onload=()=>{artCache.set(url,svg);pending.delete(url);draw(g,canvas)};svg.src=url;}}
-    else{c.font=`bold ${Math.max(17,w*.32)}px Georgia`;c.fillText(s.kind==='go'?'➜':s.kind==='free'?'Ⓟ':s.kind==='gotojail'?'⚑':s.kind==='event'?'?':s.kind==='rail'?'▰':s.kind==='utility'?'⚡':'$',0,h*.22);}
+    else if(s.kind==='event'){paintEventIcon(c,s.event==='community',Math.floor(i*4/g.config.size),0,h*.21,w*.89);}
+    else{c.font=`bold ${Math.max(17,w*.32)}px Georgia`;c.fillText(s.kind==='go'?'➜':s.kind==='free'?'Ⓟ':s.kind==='gotojail'?'⚑':s.kind==='rail'?'▰':s.kind==='utility'?'⚡':'$',0,h*.22);}
     if(s.price||s.kind==='incomeTax'||s.kind==='superTax'){c.font=`bold ${Math.max(8,w*.13)}px Georgia`;c.fillText(money(s.price||((s.kind==='incomeTax')?g.config.incomeTax:g.config.superTax)),0,h*.43);}
     const owner=g.players.find(p=>p.id===g.ownership[s.id]);if(owner){c.fillStyle=owner.color;c.fillRect(-w/2+3,h/2-8,w-6,5);}c.restore();});
   const slots=new Map<string,number>();

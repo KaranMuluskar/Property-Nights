@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, RoundedBox, ContactShadows, Text } from '@react-three/drei';
+import { OrbitControls, RoundedBox, ContactShadows } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { CanvasTexture, SRGBColorSpace, Vector3 } from 'three';
 import { board, colors, money, name, type Space, type Theme } from '../shared/board.js';
@@ -9,6 +9,7 @@ import { tileLayout, tokenLayout } from './boardLayout.js';
 
 import {TableFrame,walnutGrain} from './BoardMaterials.js';
 import {TokenModel,MoveRing} from './PlayerToken.js';
+import {paintEventIcon} from './eventArtwork.js';
 import PremiumDie from './PremiumDie.js';
 
 const BOARD_SPAN = 10.7;
@@ -82,14 +83,36 @@ function SpaceScene({s,small}:{s:Space;small:boolean}){return <group position={[
     <group position={[.066,.064,.086]} rotation={[0,-Math.PI/2,0]} scale={.64}><TokenModel type="train" color="#568172"/></group>
   </>}
   {s.kind==='utility'&&<><mesh position={[0,.02,0]}><boxGeometry args={[.4,.035,.3]}/><meshStandardMaterial color="#d5dfd7"/></mesh>{s.id.includes('water')||s.id==='utility2'?<><mesh position={[0,.15,0]}><cylinderGeometry args={[.12,.12,.23,10]}/><meshStandardMaterial color="#76aeb4"/></mesh><mesh position={[0,.28,0]}><coneGeometry args={[.14,.1,10]}/><meshStandardMaterial color="#d1e0d7"/></mesh></>:<><mesh position={[0,.19,0]}><cylinderGeometry args={[.025,.04,.35,6]}/><meshStandardMaterial color="#637c7b"/></mesh><mesh position={[0,.33,0]}><boxGeometry args={[.36,.025,.03]}/><meshStandardMaterial color="#637c7b"/></mesh>{[-.14,.14].map(x=><mesh key={x} position={[x,.27,0]}><cylinderGeometry args={[.028,.028,.1,6]}/><meshStandardMaterial color="#d6b578"/></mesh>)}</>}</>}
-  {s.kind==='event'&&(s.event==='community'?<><mesh position={[0,.09,0]}><boxGeometry args={[.32,.15,.23]}/><meshStandardMaterial color="#8c6349"/></mesh><mesh position={[0,.19,0]}><boxGeometry args={[.35,.055,.25]}/><meshStandardMaterial color="#c99e67"/></mesh><mesh position={[0,.14,.13]}><boxGeometry args={[.055,.1,.018]}/><meshStandardMaterial color="#e7cc88" metalness={.4}/></mesh></>:<><mesh position={[-.055,.05,.01]} rotation={[0,-.16,.1]}><boxGeometry args={[.29,.035,.36]}/><meshStandardMaterial color="#ddc48e"/></mesh><mesh position={[.055,.08,-.01]} rotation={[0,.16,-.1]}><boxGeometry args={[.29,.035,.36]}/><meshStandardMaterial color="#e9e1c8"/></mesh><Text position={[.055,.11,-.01]} rotation={[-Math.PI/2,0,0]} fontSize={.2} color="#8a654a">?</Text></>)}
   {(s.kind==='incomeTax'||s.kind==='superTax')&&<><mesh position={[0,.025,0]}><boxGeometry args={[.45,.04,.3]}/><meshStandardMaterial color="#e1d1a8"/></mesh><mesh position={[0,.17,0]}><boxGeometry args={[.37,s.kind==='superTax'?.27:.19,.21]}/><meshStandardMaterial color={s.kind==='superTax'?'#617c78':'#80998d'}/></mesh><mesh position={[0,s.kind==='superTax'?.325:.27,0]} rotation={[0,Math.PI/4,0]}><coneGeometry args={[.25,.1,4]}/><meshStandardMaterial color="#d3ad73"/></mesh>{[-.12,0,.12].map(x=><mesh key={x} position={[x,.14,.113]}><boxGeometry args={[.055,.13,.016]}/><meshStandardMaterial color="#f5e8c9"/></mesh>)}</>}
 </group>}
+const eventTextures = new Map<string, CanvasTexture>();
+function EventIcon({community,side,width}:{community:boolean;side:number;width:number}){
+  const key=community?'community':String(side);
+  let texture=eventTextures.get(key);
+  if(!texture){
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=160;
+    paintEventIcon(canvas.getContext('2d')!,community,side,80,80,154);
+    texture=new CanvasTexture(canvas);
+    texture.colorSpace=SRGBColorSpace;
+    eventTextures.set(key,texture);
+  }
+  const size=width*.81;
+  return <group position={[0,.092,.205]}>
+    <RoundedBox args={[size*.86,.028,size*.83]} radius={.012} smoothness={2} receiveShadow>
+      <meshStandardMaterial color="#f1e9d2" roughness={.7}/>
+    </RoundedBox>
+    <mesh position={[0,.016,0]} rotation={[-Math.PI/2,0,0]}>
+      <planeGeometry args={[size,size]}/>
+      <meshBasicMaterial map={texture} transparent alphaTest={.15} toneMapped={false}/>
+    </mesh>
+  </group>;
+}
 function Tile({s,i,g,onSelect,selected,detail}:{s:Space;i:number;g:Game;onSelect:(i:number)=>void;selected:boolean;detail:boolean}){const [hover,setHover]=useState(false),tileRef=useRef<any>(null),layout=tileLayout(i,g.config.size,s.kind),w=layout.width*BOARD_SPAN,d=layout.depth*BOARD_SPAN,owner=g.players.find(p=>p.id===g.ownership[s.id]),level=g.buildings[s.id]||0;const taxAmount=s.kind==='incomeTax'?g.config.incomeTax:s.kind==='superTax'?g.config.superTax:0;const texture=useMemo(()=>tileTexture(s,g.config.theme,taxAmount),[s.id,s.group,g.config.theme,taxAmount]);useFrame((_,delta)=>{if(tileRef.current)tileRef.current.position.y+=( (hover||selected?.11:.02)-tileRef.current.position.y)*Math.min(1,delta*12)});return <group ref={tileRef} position={[layout.x*BOARD_SPAN,.02,layout.z*BOARD_SPAN]} rotation={[0,-layout.angle,0]} onClick={e=>{if(e.delta<=5){e.stopPropagation();onSelect(i)}}} onPointerOver={e=>{e.stopPropagation();setHover(true);document.body.style.cursor='pointer'}} onPointerOut={()=>{setHover(false);document.body.style.cursor='auto'}}><RoundedBox position={[0,-.036,0]} args={[w-.024,.208,d-.024]} radius={.055} smoothness={detail?4:2} castShadow receiveShadow>
   <meshPhysicalMaterial map={walnutGrain()} color={hover||selected?'#f5cf92':'#c08e74'} roughness={.43} clearcoat={.65} clearcoatRoughness={.31}/>
 </RoundedBox><RoundedBox position={[0,.062,0]} args={[w-.08,.045,d-.08]} radius={.021} smoothness={2} receiveShadow>
   <meshStandardMaterial color={hover||selected?'#efc675':'#aa7848'} metalness={.38} roughness={.48}/>
-</RoundedBox><mesh position={[0,.086,0]} receiveShadow rotation={[-Math.PI/2,0,0]}><planeGeometry args={[w-.121,d-.121]}/><meshStandardMaterial map={texture} roughness={.87}/></mesh>{owner&&<mesh position={[0,.107,d/2-.055]}><boxGeometry args={[w-.09,.035,.055]}/><meshStandardMaterial color={owner.color} emissive={owner.color} emissiveIntensity={.22}/></mesh>}{level>0&&<group position={[0,0,.07]}>{Array.from({length:level===5?1:level},(_,j)=><Building key={j} hotel={level===5} x={(j-((level===5?1:level)-1)/2)*.17}/>)}</group>}{s.kind==='property'&&<PropertyEmblem s={s} theme={g.config.theme} small={g.config.size===52} detail={detail}/>}{['go','jail','free','gotojail'].includes(s.kind)&&<CornerScene kind={s.kind}/>}{['rail','utility','event','incomeTax','superTax'].includes(s.kind)&&<SpaceScene s={s} small={g.config.size===52}/>}</group>}
+</RoundedBox><mesh position={[0,.086,0]} receiveShadow rotation={[-Math.PI/2,0,0]}><planeGeometry args={[w-.121,d-.121]}/><meshStandardMaterial map={texture} roughness={.87}/></mesh>{owner&&<mesh position={[0,.107,d/2-.055]}><boxGeometry args={[w-.09,.035,.055]}/><meshStandardMaterial color={owner.color} emissive={owner.color} emissiveIntensity={.22}/></mesh>}{level>0&&<group position={[0,0,.07]}>{Array.from({length:level===5?1:level},(_,j)=><Building key={j} hotel={level===5} x={(j-((level===5?1:level)-1)/2)*.17}/>)}</group>}{s.kind==='property'&&<PropertyEmblem s={s} theme={g.config.theme} small={g.config.size===52} detail={detail}/>}{s.kind==='event'&&<EventIcon community={s.event==='community'} side={Math.floor(i*4/g.config.size)} width={w}/>}{['go','jail','free','gotojail'].includes(s.kind)&&<CornerScene kind={s.kind}/>}{['rail','utility','incomeTax','superTax'].includes(s.kind)&&<SpaceScene s={s} small={g.config.size===52}/>}</group>}
 function Token({player,index,size,highlighted,onMove}:{player:Player;index:number;size:number;highlighted:boolean;onMove?:()=>void}){
   const ref=useRef<any>(null),current=useRef(player.position);
   const initial=useRef(tokenLayout(player.position,size,Boolean(player.jail),index)).current;
