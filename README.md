@@ -1,4 +1,4 @@
-# Property Nights — Work Package 1
+# Property Nights
 
 Private, server-authoritative property game for 2–10 friends. React, TypeScript, Three.js, Socket.IO and local SQLite. The Windows host runs the game calculations; each browser renders its own board.
 
@@ -45,7 +45,13 @@ Set `BASE_URL=https://game.your-domain.com`, `DEV_AUTH=false`, and run `cloudfla
 
 ## Playing
 
-Sign in, customize the player card, create a lobby, and share its invite link. The host selects Classic 40 or Extended 52, Thane or London, starting balance, and tax amounts. Everyone must be ready. Active players roll two server-generated dice and move by their sum. Only 6 + 6 earns an extra roll after resolving the landing. Resolve a purchase or bank auction, then end the turn. Income Tax and Super Tax are one-time landing payments, defaulting to 2M and 1M respectively, following the classic UK £200/£100 amounts scaled to the million-value edition. Click or tap any board tile or owned deed to see it. Complete a color group and build evenly. Drag to rotate, scroll or pinch to zoom, and use pan gestures to inspect close-up tiles; Reset view restores the camera. The host can end a match; properties owned decide the winner, then cash. Bankruptcy currently settles with available cash and returns deeds to the bank.
+Sign in, choose a token, create a lobby, and share its invite. The host selects the board size, theme, taxes, auction threshold, negotiation interval, overdraft limit, and ending condition. After everyone readies, roll two server-generated dice. Tap the glowing token or choose **Move my token** to move by their sum. Only 6 + 6 earns an extra roll after resolving the landing. Unaffordable or declined purchases open a vote among the other active players. The default approval is 75%, rounded up in voter count. Bids use K or M.
+
+Use **Agreements** during negotiations or financial recovery. Sell eligible titles to the bank, propose signed trades and loans, auction a deed during negotiations, or arrange a settlement. The default negotiation interval is three complete table rounds. Unanimous readiness and cleared transactions resume turns. Loan installments are charged when a borrower passes GO. Solvent players and coalitions with no unpaid loans rank by deed count, cash, then asset value. See **Rules** in the game for the configured values.
+
+Click or tap any board tile or owned deed to inspect it. Drag to rotate and use scroll or pinch to zoom in 3D. Low has board zoom and drag panning. The six player tokens and miniature architecture are original procedural geometry produced for this project. No external models or textures are bundled.
+
+For a local WP-2 check, run `pnpm.cmd build`, then `$env:DEV_AUTH='true'; pnpm.cmd start` in PowerShell. Open [Property Nights](http://127.0.0.1:3001/) and use **Enter table**. A private browser window gives you a second local session. Use `pnpm.cmd test` for the focused checks and `pnpm.cmd exec tsx tests/wp2-smoke.ts` for the three-client multiplayer check against the running server.
 
 The board uses original vector location artwork from `src/locationArt.ts`, printed into the raised 3D tiles at runtime. Both map themes share the same economic slots and have their own location motifs.
 

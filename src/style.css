@@ -54,6 +54,36 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @keyframes table-flash{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:720px){.transaction-flash{top:67px;font-size:.82rem;padding:9px 13px}}
 .board-view{position:relative}
+.market-panel{display:grid;gap:14px;font-size:.84rem}
+.market-panel section,.loans article,.recovery{display:grid;gap:7px;padding-top:12px;border-top:1px solid #b6896452}
+.market-panel h3,.loans h3{margin:0;color:#f0d6a4;font-size:1rem}
+.market-panel p,.loans p{margin:0;overflow-wrap:anywhere}
+.market-panel button,.loans button{font-size:.76rem;min-height:40px;padding:8px 12px}
+.proposal-form{display:grid;gap:9px}
+.proposal-form label{display:grid;gap:4px;color:#f0d6a4}
+.proposal-form input,.proposal-form textarea{width:100%;background:#271c24;border:1px solid #b6896470;border-radius:7px;padding:8px;color:#f8e8c9;font:inherit}
+.proposal-form label.check-field{display:flex;align-items:center;gap:8px}
+.proposal-form .check-field input{width:auto}
+.proposal-form fieldset{border:1px solid #b6896470;padding:8px}
+.contracts .contract{display:grid;gap:8px;border:1px solid #b689646b;background:#f1dfbd0d;border-radius:10px;padding:10px}
+.contracts .executed{animation:signing .65s ease-out}
+@keyframes signing{from{background:#b88e5daa;transform:scale(.97)}to{background:#f1dfbd0d;transform:scale(1)}}
+.signers{display:flex;flex-wrap:wrap;gap:7px;color:#f5d19b}
+.signers>span{display:flex;align-items:center;gap:3px}
+.chat-log{max-height:180px;overflow:auto;display:grid;gap:6px}
+.loans{display:grid;gap:9px;font-size:.86rem;margin-top:12px}
+@media(prefers-reduced-motion:reduce){.low-move-ring,.contracts .executed{animation:none}}
+.low-move-ring{position:absolute;z-index:2;width:32px;height:32px;padding:0;border:3px dotted #ffe88d;border-radius:100%;background:#49361929;box-shadow:0 0 8px #171b14;transform:translate(-50%,-50%);animation:token-pulse .95s ease-in-out infinite alternate}
+span.low-move-ring{pointer-events:none}
+button.low-move-ring:hover:not(:disabled){transform:translate(-50%,-50%);background:#e6bf444d;border-color:#fff4ad}
+@keyframes token-pulse{to{scale:1.16}}
+.bid-units{display:flex;align-items:center;gap:6px}
+.bid-units select{width:auto}
+.roster-strip,.card-scroll,.chat-log{scrollbar-width:thin;scrollbar-color:#97754d #36232b}
+.market-panel .inline input{width:0}
+.game-grid{grid-template-columns:minmax(180px,1fr) minmax(0,3.2fr) minmax(180px,1fr)}
+@media(max-width:1050px){.game-grid{grid-template-columns:minmax(160px,1fr) minmax(0,2.5fr)}}
+@media(max-width:720px){.bid-units input{width:100%;min-width:80px}.controls button,.mobile-tabs button{min-height:44px}.card-scroll{overscroll-behavior-inline:contain}}
 .create-lobby{display:grid;gap:9px;min-width:min(245px,100%)}
 .create-lobby label,.profile-photo label{font-size:.78rem;font-weight:700;color:#edcf97}
 .profile-photo{display:grid;gap:8px;margin:18px 0}

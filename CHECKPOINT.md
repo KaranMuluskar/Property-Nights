@@ -1,4 +1,13 @@
-# Property Nights checkpoint — 2026-11-16
+# Property Nights checkpoint — 2026-11-17
+
+## WP-2
+
+- Added persistent roll-then-tap movement in all graphics modes, six distinct original token models, revised miniature estates and railways, and responsive board and agreement controls.
+- Opened vote-gated bank auctions and uncapped owner auctions with validated K/M bids. Added scheduled negotiations, bank and private sales, persistent countersigned agreements, rent concessions, loans and collateral, bank corrections, recovery and signed settlements, coalitions, configured victory, and table chat.
+- Baseline validation: production build, 22 focused tests, two-client and three-client smoke tests. The latter covers reconnects, one-time movement, auctions, negotiation, and agreement persistence.
+- Browser validation: live 40-space Thane and 52-space London matches, High/Medium/Low, saved token choice, movement waiting through reload, clickable 3D token, simulated mobile token click, 1.2M bid, loan countersigning and reload, and unanimous negotiation resume.
+- Old saves use their current ownership as the starting record of previously purchased deeds. Votes preserve their eligible voters if someone disconnects. Coalition members retain their underlying deed titles and split the shared cash by their signed ratio on dissolution after clearing liabilities.
+- Next step: run an owner review on a physical phone, including zoom, token tapping, and negotiation panels across graphics modes. Google sign-in still needs the host's OAuth credentials for a real-account test. No WP-3 work started.
 
 ## Latest continuation
 

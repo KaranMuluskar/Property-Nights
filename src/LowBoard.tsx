@@ -47,16 +47,22 @@ function draw(g:Game,canvas:HTMLCanvasElement){const ctx=canvas.getContext('2d')
   }
 }
 const artCache=new Map<string,HTMLImageElement>(),pending=new Set<string>();
-export default function LowBoard({g,onSelect}:{g:Game;onSelect:(i:number)=>void}){
+export default function LowBoard({g,onSelect,onMove}:{g:Game;onSelect:(i:number)=>void;onMove?:()=>void}){
   const ref=useRef<HTMLCanvasElement>(null),viewport=useRef<HTMLDivElement>(null),drag=useRef<{x:number;y:number;ox:number;oy:number;moved:boolean}|null>(null),[zoom,setZoom]=useState(1),[offset,setOffset]=useState({x:0,y:0}),[side,setSide]=useState(0);
   const change=(delta:number)=>setZoom(v=>Math.max(1,Math.min(3,Math.round((v+delta)*100)/100)));
   useEffect(()=>{if(ref.current)draw(g,ref.current)},[g]);
   useEffect(()=>{const el=viewport.current;if(!el)return;const measure=()=>setSide(Math.max(1,Math.floor(Math.min(el.clientWidth,el.clientHeight-40))));measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect()},[]);
+  const active=g.phase==='move'?g.players[g.turn]:undefined;
+  const activeSlot=active?g.players.filter(p=>!p.bankrupt&&p.position===active.position&&Boolean(p.jail)===Boolean(active.jail)).indexOf(active):0;
+  const marker=active?tokenLayout(active.position,g.config.size,Boolean(active.jail),activeSlot):undefined;
+  const markerPosition=marker?{left:`${pixel(marker.x)/SIZE*100}%`,top:`${pixel(marker.z)/SIZE*100}%`}:undefined;
   return <div ref={viewport} className="low-viewport">
     <div className="low-zoom" aria-label="Board zoom controls"><button aria-label="Zoom out" disabled={zoom<=1} onClick={()=>change(-.35)}>−</button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" disabled={zoom>=3} onClick={()=>change(.35)}>+</button><button aria-label="Reset zoom" onClick={()=>{setZoom(1);setOffset({x:0,y:0})}}>⌖</button></div>
     <div className="low-stage" style={{width:side,height:side,transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}} onWheel={e=>{e.preventDefault();change(e.deltaY<0?.2:-.2)}} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y,moved:false};if(e.target===e.currentTarget||e.target===ref.current)e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=drag.current;if(!d||zoom<=1)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>5)d.moved=true;if(d.moved)setOffset({x:d.ox+dx,y:d.oy+dy})}} onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}>
       <canvas ref={ref} width={SIZE} height={SIZE} className="low-board" aria-hidden="true"/>
       {board(g.config.size).map((s,i)=>{const {x,z,width,depth,angle}=tileLayout(i,g.config.size,s.kind);const sideways=Math.abs(Math.sin(angle))>.5;return <button type="button" key={s.id} className="low-hit" style={{left:`${pixel(x)/SIZE*100}%`,top:`${pixel(z)/SIZE*100}%`,width:`${(sideways?depth:width)*SPAN/SIZE*100}%`,height:`${(sideways?width:depth)*SPAN/SIZE*100}%`}} aria-label={`Inspect ${name(s,g.config.theme)}`} onClick={()=>{if(drag.current?.moved){drag.current=null;return}drag.current=null;onSelect(i)}}/>})}
+      {markerPosition&&(onMove?<button type="button" className="low-move-ring" style={markerPosition} aria-label="Move highlighted token" onClick={()=>{if(!drag.current?.moved)onMove();drag.current=null}}/>:
+        <span className="low-move-ring" style={markerPosition} aria-hidden="true"/>)}
     </div>
   </div>;
 }

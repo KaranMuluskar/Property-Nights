@@ -83,6 +83,16 @@ export default function PropertyEmblem({s,theme,small,detail}:{s:Space;theme:The
     </>:motif==='industry'?<>
       {block(0,.07,0,.4,.12,.18,'factory',ink)}{[-.12,0,.12].map((x,i)=><mesh key={i} castShadow position={[x,.155,0]}><coneGeometry args={[.07,.09,4]}/>{trim}</mesh>)}
       {block(.14,.205,-.035,.04,.18,.04,'stack',ink)}
+    </>:motif==='estate'?<>
+      {[-.135,.135].map((x,i)=><group key={x} position={[x,0,-.036]}>
+        {block(0,.129,0,.14,.251,.14,'residential tower',stone)}
+        <group position={[0,.131,.071]}><Facade width={.121} height={.225} color="#d3ac83" floors={5}/></group>
+        {block(0,.263,0,.164,.023,.156,'upper cornice',trim)}
+        {block(0,.293,-.003,.095,.047,.106,'penthouse',stone)}
+        {detail&&block(0,.055,.091,.109,.018,.047,'entrance awning',i===1?trim:ink)}
+      </group>)}
+      {block(0,.025,.089,.39,.029,.061,'courtyard',brick)}
+      <mesh position={[0,.046,.091]}><cylinderGeometry args={[.046,.046,.016,12]}/><meshStandardMaterial color="#609792"/></mesh>
     </>:motif==='landmark'||motif==='plaza'?<>
       {block(0,.02,.02,.43,.045,.235,'steps',stone)}
       {block(0,.114,-.037,.34,.16,.13,'hall',brick)}

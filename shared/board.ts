@@ -31,4 +31,4 @@ export function board(size:Size):Space[]{
 }
 export const name=(s:Space,t:Theme)=>s.names[t==='london'?0:1];
 export const colors:Record<string,string>={brown:'#8b5a3c',sand:'#c5a777',lightblue:'#76c8e5',pink:'#d77da9',coral:'#ec8d77',orange:'#e99b48',red:'#cc5f60',teal:'#52aaa2',yellow:'#e8c75c',green:'#6fa77a',silver:'#a8afb8',darkblue:'#5268a1'};
-export const money=(n:number)=>n>=1000000?(n/1000000).toFixed(n%1000000?1:0)+'M':(n/1000)+'K';
+export const money=(n:number)=>Math.abs(n)>=1000000?`${n/1000000}M`:`${n/1000}K`;

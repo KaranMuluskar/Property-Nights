@@ -19,9 +19,9 @@ export function tileLayout(index: number, size: number, kind?: Space['kind']) {
 export function tokenLayout(index: number, size: number, jailed: boolean, slot: number) {
   const { x, z, angle } = tileLayout(index, size);
   const jailCorner = index === size / 4;
-  const across = ((slot % 5) - 2) * .009;
-  const row = Math.floor(slot / 5) * .012;
-  const depth = jailCorner ? (jailed ? -.012 : .038) + row : row;
+  const across = ((slot % 3) - 1) * (jailCorner ? .016 : .023);
+  const row = Math.floor(slot / 3);
+  const depth = jailCorner ? (jailed ? -.022 : .021) + row * .010 : -.033 + row * .022;
   return {
     x: x + across * Math.cos(angle) - depth * Math.sin(angle),
     z: z + across * Math.sin(angle) + depth * Math.cos(angle)
