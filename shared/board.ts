@@ -17,8 +17,8 @@ const extras=[p('southwark','sand','Southwark','Vitawa',80,[4,20,60,180,280,400]
 const special=(id:string,kind:Kind,london:string,thane:string,event?:Space['event']):Space=>({id,kind,names:[london,thane],event,price:kind==='rail'?2000000:kind==='utility'?1500000:undefined});
 const rails=[special('rail1','rail','King’s Cross Station','Thane Railway Station'),special('rail2','rail','Marylebone Station','Kalwa Railway Station'),special('rail3','rail','Fenchurch St Station','Mumbra Railway Station'),special('rail4','rail','Liverpool Street Station','Diva Junction')];
 const utilities=[special('utility1','utility','Electric Company','Thane Electricity Board'),special('utility2','utility','Water Works','Thane Water Works'),special('utility3','utility','City Grid','Kapurbawdi Junction'),special('utility4','utility','Civic Services','Thane RTO')];
-const corner=[special('go','go','GO','GO'),special('jail','jail','Jail / Visiting','Jail / Visiting'),special('free','free','Free Parking','Free Parking'),special('gotojail','gotojail','Go to Jail','Go to Jail')];
-const event=(i:number,type:Space['event']='chance')=>special('event'+i,'event',type==='community'?'Community':type==='bonus'?'City Bonus':'Chance',type==='community'?'Community':type==='bonus'?'City Bonus':'Chance',type);
+const corner=[special('go','go','GO','GO'),special('jail','jail','Jail / Just Visiting','Jail / Just Visiting'),special('free','free','Free Parking','Free Parking'),special('gotojail','gotojail','Go to Jail','Go to Jail')];
+const event=(i:number,type:Space['event']='chance')=>special('event'+i,'event',type==='community'?'Community Chest':type==='bonus'?'City Bonus':'Chance',type==='community'?'Community Chest':type==='bonus'?'City Bonus':'Chance',type);
 const incomeTax=special('income-tax','incomeTax','Income Tax','Income Tax');
 const superTax=special('super-tax','superTax','Super Tax','Super Tax');
 export function board(size:Size):Space[]{

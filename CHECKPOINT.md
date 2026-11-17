@@ -1,5 +1,13 @@
 # Property Nights checkpoint — 2026-11-16
 
+## Latest continuation
+
+- Both board sizes now use dedicated corner squares and a shared deed orientation. Jail and Just Visiting have separate token areas. Three doubles in one turn still send a player to jail.
+- The upgraded board adds rounded walnut rails, deeper tile borders, textured felt, detailed original miniatures, and six faced rolling dice. Verified the 40-space Thane board in Medium and the 52-space London board in High and Low. Physical phone performance is still open.
+- Verified the lobby theme picker, profile photo upload and removal, photo persistence after reload, visibility to a second client, and deed persistence after a purchase. Build, 12 automated tests, and the two-client smoke test passed.
+- Google OAuth is wired with invite return and single-use PKCE state. Local tests covered Google redirect parameters, invalid state, callback cancellation, and replay. The host has no Google credentials configured, so a real account round trip is pending.
+- Next step: follow the Google login setup in README.md, then verify sign out, sign back in with the same Google account, and reopen its photo and saved match.
+
 ## Completed
 
 - Preserved the existing server-authoritative game, saved matches, 40/52-space layouts, 2d6 turns, purchases, rent, taxes, houses, and multiplayer flow.

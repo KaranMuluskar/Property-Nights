@@ -17,9 +17,14 @@ Open `http://localhost:5173`. For a production-style local run, set `BASE_URL=ht
 
 ## Google login
 
-Create a Google OAuth **Web application** client. Add `http://localhost:5173/api/auth/google/callback` as a development redirect URI. Put its client ID and secret in `.env`; set `BASE_URL=http://localhost:5173` for Vite. For a public hostname, add `https://your-hostname/api/auth/google/callback` as another redirect URI and set `BASE_URL=https://your-hostname`. Restart the server. Google requires an exact redirect URI match. [Google setup](https://developers.google.com/identity/protocols/oauth2/web-server).
+1. Create or select a project in [Google Auth Platform](https://console.cloud.google.com/auth/overview). Complete **Branding** with the app name and contact details. Set **Audience** to **External** for personal Google accounts. If the project is in Testing and Google requires a test-user list, add the accounts that will sign in.
+2. In **Clients**, create a **Web application** client. Add `http://127.0.0.1:3001/api/auth/google/callback` under **Authorized redirect URIs** for the built app. For Vite, register `http://localhost:5173/api/auth/google/callback` and use `BASE_URL=http://localhost:5173` while running it. For a public deployment, register `https://your-hostname/api/auth/google/callback` and use that HTTPS origin as `BASE_URL`. The scheme, host, port and path must match exactly. [Google OAuth client setup](https://support.google.com/cloud/answer/15549257).
+3. Copy `.env.example` to `.env` if needed. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `BASE_URL` on the host, then restart the server. Open exactly the address in `BASE_URL` and choose **Continue with Google**. The app requests the OpenID and profile scopes.
+4. To verify identity and saves, sign in, create a lobby, upload a photo, sign out, and use the same Google account to sign back in. The photo and lobby should reappear under your profile and **Recent Tables**. Also open a room invite while signed out and check that Google sign-in takes you back to that room.
 
 Set `DEV_AUTH=false` for any public tunnel. Local development login is also blocked when the request hostname is not loopback or forwarded client headers are present. Google credentials are never embedded in client code.
+
+On the player card, choose **Profile photo** to upload JPEG, PNG, WebP, GIF, or AVIF. The browser crops the center to a square and saves it as a JPEG. Choose **Use emoji instead** to remove it. Photos are stored in the same SQLite database as profiles and saves.
 
 ## Public HTTPS via Cloudflare Tunnel
 
