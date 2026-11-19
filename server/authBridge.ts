@@ -17,7 +17,7 @@ export function installAuthBridge(app:Express,options:{
   const rawKey=process.env.PN_BRIDGE_PRIVATE_KEY;
   const tunnel=/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(gameOrigin);
   if(!project||!/^[a-z][a-z0-9-]{4,29}$/.test(project)||!rawKey||!tunnel)return false;
-  const broker='https://'+project+'.web.app';
+  const broker='https://'+project+'.firebaseapp.com';
   const key=crypto.createPrivateKey({key:Buffer.from(rawKey,'base64'),type:'pkcs8',format:'der'});
   const attempts=new Map<string,Attempt>();
   const verifier=new OAuth2Client();

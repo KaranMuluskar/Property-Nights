@@ -42,11 +42,12 @@ async function cloudflared(){
 async function brokerReady(){
   const project=process.env.FIREBASE_PROJECT_ID,key=process.env.PN_BRIDGE_PRIVATE_KEY;
   if(!project||!/^[a-z][a-z0-9-]{4,29}$/.test(project)||!key)throw Error('Set up and deploy the fixed Firebase sign-in page first. See hosting/README.md.');
-  const response=await request('https://'+project+'.web.app/config.json');
+  const domain=project+'.firebaseapp.com';
+  const response=await request('https://'+domain+'/config.json');
   if(!response.ok)throw Error('Firebase sign-in page is not deployed');
   const config=await response.json();
   const localKey=createPublicKey(createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).export({format:'jwk'});
-  if(config.firebase?.projectId!==project||config.firebase?.authDomain!==project+'.web.app'||
+  if(config.firebase?.projectId!==project||config.firebase?.authDomain!==domain||
     config.bridgePublicKey?.x!==localKey.x||config.bridgePublicKey?.y!==localKey.y)throw Error('The hosted Firebase sign-in configuration does not match this laptop');
 }
 function spawnTunnel(bin){

@@ -4,7 +4,7 @@ Open **Property Nights.exe** or the desktop shortcut. Choose a map, capacity, fu
 
 ## One-time Firebase setup
 
-Use a Firebase project on the free Spark plan. Enable Google under **Build → Authentication → Sign-in method**, choose the support email, then add a **Web app** in project settings. Keep PROJECT_ID.web.app in Authentication's authorized domains. For a custom Google OAuth client, register https://PROJECT_ID.web.app/__/auth/handler on that client.
+Use a Firebase project on the free Spark plan. Enable Google under **Build → Authentication → Sign-in method**, choose the support email, then add a **Web app** in project settings. Keep PROJECT_ID.firebaseapp.com in Authentication's authorized domains. The launcher uses this default Firebase Authentication domain for both the sign-in page and its Google callback. For a custom Google OAuth client, register https://PROJECT_ID.firebaseapp.com/__/auth/handler on that client.
 
 Save the Firebase Web app configuration object as JSON on the host. From the repository, run:
 

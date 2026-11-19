@@ -15,7 +15,7 @@ const local=existsSync(envFile)?readFileSync(envFile,'utf8'):'';
 const retained=local.split(/\r?\n/).filter(line=>!/^\s*(FIREBASE_PROJECT_ID|PN_BRIDGE_PRIVATE_KEY)=/.test(line));
 const signature=privateKey.export({type:'pkcs8',format:'der'}).toString('base64');
 writeFileSync(envFile,retained.join('\n').trimEnd()+'\nFIREBASE_PROJECT_ID='+project+'\nPN_BRIDGE_PRIVATE_KEY='+signature+'\n',{mode:0o600});
-const firebase={projectId:project,appId:config.appId,apiKey:config.apiKey,authDomain:project+'.web.app'};
+const firebase={projectId:project,appId:config.appId,apiKey:config.apiKey,authDomain:project+'.firebaseapp.com'};
 const bridgePublicKey=createPublicKey(privateKey).export({format:'jwk'});
 writeFileSync('hosting/auth-site/public/config.json',JSON.stringify({firebase,bridgePublicKey},null,2));
 console.log('Created the public Firebase configuration and retained the signing key on this laptop.');
