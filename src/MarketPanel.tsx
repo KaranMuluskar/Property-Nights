@@ -1,25 +1,32 @@
 import {useState,type FormEvent} from 'react';
 import {board,colors,money,name,type Space} from '../shared/board.js';
-import {balance,bankPresets,bankValue,coalitionSplits,discountPresets,INITIATIONS_PER_SESSION,collateralValue,groupOf,pledged,type Agreement,type Concession,type Terms} from '../shared/economy.js';
+import {balance,bankPresets,bankValue,coalitionSplits,discountPresets,INITIATIONS_PER_SESSION,collateralValue,groupOf,pledged,sameUnit,type Agreement,type Concession,type Terms} from '../shared/economy.js';
 import type {Action,Game,Player} from '../shared/game.js';
 import {locationSvg} from './locationArt.js';
 import {ProfileAvatar} from './ProfilePhoto.js';
 
 type Props={g:Game;self:Player;act:(action:Action)=>void};
-function DeedPicker({g,title,options,value,onChange}:{g:Game;title:string;options:Space[];value:string;onChange:(id:string)=>void}){
+function DeedPicker({g,title,options,value,onChange,required=false}:{g:Game;title:string;options:Space[];value:string;onChange:(id:string)=>void;required?:boolean}){
   const selected=options.find(s=>s.id===value);
-  return <label>{title}<select value={selected?.id??''} onChange={e=>onChange(e.target.value)}>
-    <option value="">No deed</option>
+  return <div><label>{title}<select required={required} value={selected?.id??''} onChange={e=>onChange(e.target.value)}>
+    <option value="">{required?'Choose a deed':'No deed'}</option>
     {options.map(s=><option value={s.id} key={s.id}>{name(s,g.config.theme)} · {money(s.price!)} · {s.group??s.kind}</option>)}
-  </select>{selected&&<span className="agreement-deed" style={{borderColor:colors[selected.group??'']??'#987651'}}>
+  </select></label>{selected&&<span className="agreement-deed" style={{borderColor:colors[selected.group??'']??'#987651'}}>
     {selected.kind==='property'&&<img alt="" src={'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(locationSvg(selected.id,g.config.theme,colors[selected.group??'']??'#987651'))}/>}
     <b>{name(selected,g.config.theme)}</b> · {money(selected.price!)} · {g.buildings[selected.id]===5?'Hotel':(g.buildings[selected.id]??0)+' houses'}
-  </span>}</label>;
+  </span>}</div>;
 }
 const labels:Record<Terms['kind'],string>={
   sale:'Private sale',combined:'Combined agreement',revenue:'Property revenue share',rent:'Rent concession',loan:'Player loan',bankLoan:'Bank loan / mortgage',
   coalition:'Coalition',dissolve:'Dissolve coalition',adjustment:'Banker correction',settlement:'Debt settlement'
 };
+const proposalLabels={exchange:'Exchange deeds',...labels};
+type ProposalKind=keyof typeof proposalLabels;
+
+function deedExchange(terms:Terms|undefined):terms is Extract<Terms,{kind:'combined'}>{
+  return terms?.kind==='combined'&&Boolean(terms.give.property&&terms.receive.property&&
+    !terms.give.cash&&!terms.receive.cash&&!terms.discount&&!terms.share);
+}
 
 function contractState(g:Game,a:Agreement){
   if(a.status==='pending')return 'Awaiting signature';
@@ -75,9 +82,10 @@ function summary(g:Game,a:Agreement){
 }
 
 function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initialDeed?:string}&Props){
-  const [kind,setKind]=useState<Terms['kind']>(counter?.terms.kind??'sale');
+  const swapCounter=deedExchange(counter?.terms)?counter.terms:undefined;
+  const [kind,setKind]=useState<ProposalKind>(swapCounter?'exchange':counter?.terms.kind??'sale');
   const [recipient,setRecipient]=useState('');
-  const [property,setProperty]=useState(initialDeed??''),[swap,setSwap]=useState('');
+  const [property,setProperty]=useState(swapCounter?.receive.property??initialDeed??''),[swap,setSwap]=useState(swapCounter?.give.property??'');
   const [amount,setAmount]=useState(0),[deferred,setDeferred]=useState(0),[count,setCount]=useState(3),[fee,setFee]=useState(10);
   const [discount,setDiscount]=useState(0),[discountProperty,setDiscountProperty]=useState(''),[duration,setDuration]=useState(3);
   const [selfPays,setSelfPays]=useState(true),[selfBorrows,setSelfBorrows]=useState(false);
@@ -92,12 +100,16 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
   const debt=debts.find(item=>item.id===debtId)??debts[0];
   const approver=others.find(p=>p.id===debt?.to)?.id??g.config.banker;
   const partner=groupOf(g,self.id)?.members.find(id=>id!==self.id);
-  const targets=kind==='bankLoan'?others.filter(p=>p.id===g.config.banker):kind==='dissolve'?others.filter(p=>p.id===partner):kind==='settlement'?others.filter(p=>p.id===approver):others;
+  const targets=kind==='bankLoan'?others.filter(p=>p.id===g.config.banker):kind==='dissolve'?others.filter(p=>p.id===partner):kind==='settlement'?others.filter(p=>p.id===approver):kind==='exchange'?others.filter(p=>!sameUnit(g,self.id,p.id)):others;
   const to=targets.some(p=>p.id===recipient)?recipient:targets[0]?.id??'';
   const assets=board(g.config.size).filter(s=>s.price);
   const yours=assets.filter(s=>g.ownership[s.id]===self.id&&!pledged(g,s.id));
   const theirs=assets.filter(s=>g.ownership[s.id]===to&&!pledged(g,s.id));
   const selected=yours.find(s=>s.id===property)??yours[0];
+  const exchangeOut=yours.find(deed=>deed.id===property);
+  const exchangeIn=theirs.find(deed=>deed.id===swap);
+  const exchangeOverLimit=kind==='exchange'&&exchangeOut&&exchangeIn&&
+    Math.max(exchangeOut.price!,exchangeIn.price!)>2*Math.min(exchangeOut.price!,exchangeIn.price!);
   const concession=kind==='rent'||kind==='sale'||kind==='loan'||kind==='combined';
   const percent=kind==='rent'?(discount||25):discount;
   const quote=bankPresets[preset],total=Math.ceil(amount*(100+quote.fee)/100);
@@ -117,6 +129,11 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
     const share=actualSharePercent&&shareId?{property:shareId,owner:shareOwner,recipient:shareFromSelf?to:self.id,percent:actualSharePercent,rounds:duration,category:shareCategory}:undefined;
     let terms:Terms;
     switch(kind){
+      case 'exchange':{
+        if(!exchangeOut||!exchangeIn||exchangeOverLimit)return;
+        terms={kind:'combined',give:{cash:0,property},receive:{cash:0,property:swap}};
+        break;
+      }
       case 'combined':terms={kind,give:{cash:amount,property:property||undefined},receive:{cash:receiveCash,property:swap||undefined},discount:rule,share};break;
       case 'revenue':if(!share)return;terms={kind,share};break;
       case 'sale':if(!selected)return;terms={kind,property:selected.id,swap:swap||undefined,cash:amount,deferred,instalments:count,discount:rule};break;
@@ -138,14 +155,19 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
     else act({type:'propose',data:{to,terms:preview,note}});
   }
   return <form className="proposal-form" onSubmit={submit}>
-    <label>Agreement<select value={kind} onChange={e=>{setKind(e.target.value as Terms['kind']);setAmount(0);setProperty('');setSwap('');setDiscount(0)}}>
-      {Object.entries(labels).filter(([key])=>(key!=='adjustment'||g.config.banker===self.id)&&(key!=='dissolve'||partner)&&(key!=='settlement'||debts.length>0)).map(([key,label])=><option value={key} key={key}>{label}</option>)}
+    <label>Agreement<select value={kind} onChange={e=>{setKind(e.target.value as ProposalKind);setAmount(0);setProperty(initialDeed??'');setSwap('');setDiscount(0)}}>
+      {Object.entries(proposalLabels).filter(([key])=>(key!=='adjustment'||g.config.banker===self.id)&&(key!=='dissolve'||partner)&&(key!=='settlement'||debts.length>0)).map(([key,label])=><option value={key} key={key}>{label}</option>)}
     </select></label>
     <label>Recipient<select required value={to} onChange={e=>{setRecipient(e.target.value);setSwap('')}}>
       {!targets.length&&<option value="">No eligible player</option>}
       {targets.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}
     </select></label>
     <div className="agreement-sides"><span><ProfileAvatar profile={self}/> I GIVE</span><span><ProfileAvatar profile={g.players.find(p=>p.id===to)}/> I RECEIVE</span></div>
+    {kind==='exchange'&&<div className="agreement-sides">
+      <DeedPicker g={g} title="Deed I give" options={yours} value={property} onChange={setProperty} required/>
+      <DeedPicker g={g} title="Deed I receive" options={theirs} value={swap} onChange={setSwap} required/>
+    </div>}
+    {exchangeOverLimit&&<p role="status">For a direct exchange, the higher deed price can be at most twice the lower one.</p>}
     {kind==='combined'&&<div className="agreement-sides">
       <div><label>My cash<input type="number" min="0" value={amount} onChange={e=>setAmount(Number(e.target.value))}/></label><DeedPicker g={g} title="My deed" options={yours} value={property} onChange={setProperty}/></div>
       <div><label>Their cash<input type="number" min="0" value={receiveCash} onChange={e=>setReceiveCash(Number(e.target.value))}/></label><DeedPicker g={g} title="Their deed" options={theirs} value={swap} onChange={setSwap}/></div>
@@ -272,7 +294,7 @@ export function MarketPanel({g,self,act,initialDeed}:{initialDeed?:string}&Props
         const state=contractState(g,a),loan=e?.loans.find(record=>record.id===a.id);
         return <article className={'contract '+(state==='Active'?'executed':a.status==='pending'?'pending':'')} key={a.id}>
         <details open={a.status==='pending'||undefined}>
-          <summary><b>{labels[a.terms.kind]} · {state} · Rev {a.revision??1}</b><small>{player(a.from===self.id?a.to:a.from)?.name}</small></summary>
+          <summary><b>{deedExchange(a.terms)?'Deed exchange':labels[a.terms.kind]} · {state} · Rev {a.revision??1}</b><small>{player(a.from===self.id?a.to:a.from)?.name}</small></summary>
           <div className="signers">{[a.from,a.to].map(id=><span key={id}><ProfileAvatar profile={player(id)}/> {player(id)?.name} {a.signatures.includes(id)?'✓':''}</span>)}</div>
           {summary(g,a).map(row=><p key={row}>{row}</p>)}
           {loan&&<p>{money(loan.remaining)} outstanding · {loan.installments} installments remaining</p>}

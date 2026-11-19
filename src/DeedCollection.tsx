@@ -61,6 +61,22 @@ export function DeedDialog({space,g,onClose,onBuild,onTrade,showModel,motion}:{
   if(space.houseCost)rows.push(['Construction / upgrade',money(space.houseCost)],['Development',development(g,space)]);
   if(space.kind==='incomeTax'||space.kind==='superTax')rows.push(['Paid to bank',money(space.kind==='incomeTax'?g.config.incomeTax:g.config.superTax)]);
   if(space.kind==='event')rows.push(['Landing effect','Draw and resolve one card']);
+  const round=g.economy?.round??0;
+  for(const agreement of g.economy?.agreements??[]){
+    if(agreement.status!=='executed')continue;
+    const {terms}=agreement;
+    const discount='discount' in terms?terms.discount:undefined;
+    const share='share' in terms?terms.share:undefined;
+    if(discount?.owner===owner?.id&&discount&&(!discount.property||discount.property===space.id)&&round<(agreement.round??0)+discount.rounds){
+      const payer=g.players.find(player=>player.id===discount.payer)?.name??'Player';
+      rows.push(['Rent concession · '+payer,discount.percent+'% until round '+((agreement.round??0)+discount.rounds)]);
+    }
+    if(share?.property===space.id&&share.owner===owner?.id&&round<(agreement.round??0)+share.rounds&&!g.economy?.endedShares?.includes(agreement.id)){
+      const recipient=g.players.find(player=>player.id===share.recipient)?.name??'Player';
+      rows.push([share.category==='rent'?'Collected rent share':'Sale proceeds share',share.percent+'% to '+recipient]);
+    }
+  }
+  const hasModel=['property','rail','utility','incomeTax','superTax'].includes(space.kind);
   return <dialog ref={ref} className="modal deed foreground-deed" aria-labelledby="foreground-deed-title"
     onCancel={event=>{event.preventDefault();onClose()}} onClick={event=>{if(event.target===ref.current)onClose()}}>
     <section>
@@ -69,8 +85,8 @@ export function DeedDialog({space,g,onClose,onBuild,onTrade,showModel,motion}:{
       <p className="eyebrow">{space.group??space.kind}</p>
       <h2 id="foreground-deed-title">{name(space,g.config.theme)}</h2>
       <p>Owner · {owner?.name??'Bank'}</p>
-      {space.kind==='property'&&showModel?<Suspense fallback={<Artwork space={space} g={g}/>}><Miniature space={space} theme={g.config.theme} motion={motion}/></Suspense>:<Artwork space={space} g={g}/>}
-      <dl className="deed-grid">{rows.map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+      {hasModel&&showModel?<Suspense fallback={<Artwork space={space} g={g}/>}><Miniature space={space} theme={g.config.theme} motion={motion}/></Suspense>:<Artwork space={space} g={g}/>}
+      <dl className="deed-grid">{rows.map(([key,value],index)=><div key={index+':'+key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       {onBuild&&<button className="primary" onClick={onBuild}>Build · {money(space.houseCost!)}</button>}
       {onTrade&&<button className="primary" onClick={onTrade}>Offer trade</button>}
     </section>

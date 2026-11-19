@@ -97,7 +97,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .preference-sheet label{display:block;margin:8px 0;font-weight:700}
 .preference-sheet label select,.preference-sheet label input{width:100%}
 .token-palette{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0}
-.token-palette button{padding:0;width:30px;height:30px;border:2px solid #754c39;border-radius:50%}
+.token-palette button{padding:0;width:30px;height:30px;border:2px solid #754c39;border-radius:50%;background-image:none}
+.modal .token-palette button{background-image:none}
 .token-palette button[aria-pressed=true]{outline:2px solid #e6aa5e;outline-offset:2px}
 .agreement-sides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .agreement-sides>span{display:flex;gap:5px;align-items:center;font-weight:800}

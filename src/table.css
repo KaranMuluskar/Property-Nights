@@ -1,0 +1,238 @@
+.live-table {
+  --wine: #2d171c;
+  --ink: #f3e4c8;
+  --quiet: #c8b597;
+  --metal: #a8834f;
+  --seam: #654831;
+  --leather: #173c30;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='110'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.022 .27' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%236e432d' filter='url(%23g)' opacity='.19' d='M0 0h240v110H0z'/%3E%3C/svg%3E");
+  background: radial-gradient(ellipse at 52% 18%, #52272d 0%, #2d171c 54%, #1a1013 100%);
+  color: var(--ink);
+}
+.live-table .topbar {
+  height: 58px;
+  padding-inline: clamp(12px, 2.6vw, 44px);
+  border-bottom: 1px solid var(--metal);
+  background: var(--grain), linear-gradient(#3e2520, #221416);
+}
+.live-table .brand {white-space: nowrap; gap: 7px; color:#f4e6c8}
+.live-table .brand-mark {font-size: 1.52rem}
+.live-table .top-actions button {
+  min-height: 38px;
+  background: linear-gradient(#39483c, #213329);
+  border: 1px solid #817053;
+  border-radius: 6px;
+  padding: 7px 12px;
+}
+.live-table .room-code {white-space: nowrap; margin: 0; padding: 7px 9px; border-radius: 6px}
+.live-table .game-page {max-width: 1900px; margin: auto; padding: 12px clamp(14px, 2vw, 32px) 36px}
+.live-table .roster-strip {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+  padding: 2px 2px 8px;
+  margin: 0 0 5px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.live-table .round-medallion {
+  display: grid;
+  place-content: center;
+  min-height: 40px;
+  padding: 6px 11px;
+  background: linear-gradient(#775332, #483022);
+  border: 1px solid var(--metal);
+  border-radius: 6px;
+  font: 700 .81rem Georgia, serif;
+}
+.live-table .roster-pill {
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 215px;
+  min-height: 40px;
+  padding: 5px 9px;
+  gap: 6px;
+  border-radius: 6px;
+  background: var(--grain), linear-gradient(155deg,#573b2d,#2e201c);
+  box-shadow: 0 2px 5px #130b0c66;
+}
+.live-table .roster-pill.current {
+  background: var(--grain), linear-gradient(145deg,#604d33,#303b2e);
+  box-shadow: inset 0 0 0 1px #caa46e45, 0 2px 6px #130b0c77;
+}
+.live-table .roster-pill .profile-avatar {font-size: .96rem; width: 25px; height: 25px}
+.live-table .roster-pill b {display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .77rem}
+.live-table .roster-pill small {display: block; color: var(--quiet); font-size: .66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.live-table .roster-pill>div {min-width: 0}
+.live-table .game-grid {
+  display: grid;
+  grid-template-columns: minmax(205px,.95fr) minmax(0,3.45fr) minmax(235px,1.04fr);
+  gap: clamp(13px, 1.45vw, 24px);
+  align-items: start;
+}
+.live-table .panel, .live-table .hand {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--seam);
+  border-radius: 9px;
+  color: var(--ink);
+  background: linear-gradient(135deg,#fff3d309,transparent 40%), var(--grain), linear-gradient(#432c22,#241917);
+  box-shadow: inset 0 0 0 3px #1c1110, inset 0 0 0 4px #9a734945, 0 9px 20px #160e0d8c;
+  padding: 15px;
+}
+.live-table .panel h2, .live-table .panel h3, .live-table .hand h2 {color: inherit}
+.live-table .hand {margin-top: 12px}
+.live-table .collectible-deed {
+  gap: 7px;
+  border: 2px solid #9e7748;
+  border-radius: 6px;
+  background: linear-gradient(145deg,#fff4d8,#e9d0a3);
+  box-shadow: inset 0 0 0 2px #fff5d3,0 3px 0 #261912;
+}
+.live-table .collectible-deed .collectible-band {height: 19px; box-shadow: inset 0 -2px #381c2548}
+.live-table .collectible-title {letter-spacing:-.025em}
+.live-table .collectible-deed .deed-art {
+  height: clamp(72px, 11vw, 118px);
+  padding: 6px;
+  border: 1px solid #9f805561;
+  border-radius: 3px;
+  background: radial-gradient(ellipse,#fff1ce,#e1c493);
+}
+.live-table .collectible-deed.complete-set {outline: 2px solid #e4b565; outline-offset: 1px}
+.live-table .panel .eyebrow {color: #d6b47c; letter-spacing: .13em; margin-bottom: 9px}
+.live-table .panel h2 {font-size: clamp(1.16rem, 1.8vw, 1.7rem)}
+.live-table .panel .ownership {margin-top: 22px}
+.live-table .panel .stat-row span {color: var(--quiet)}
+.live-table .balance {
+  margin: 12px 0;
+  padding: 12px 15px;
+  border-radius: 6px;
+  border: 1px solid #9a713f;
+  background: linear-gradient(127deg,#ead099,#c29a5c 75%,#987143);
+  box-shadow: inset 0 0 0 2px #f9e1ab6b,0 3px 8px #130e0c8f;
+}
+.live-table .balance strong {font-size: clamp(1.85rem, 3.1vw, 2.75rem)}
+.live-table .player-summary .avatar {width: 38px; height: 38px; font-size: 1.3rem}
+.live-table .board-heading {padding: 1px 3px 8px; gap: 5px; min-height: 48px}
+.live-table .board-heading .eyebrow {font-size: .60rem; margin: 0 0 3px; color: #e1bd84}
+.live-table .board-heading h2 {font: 700 clamp(1.07rem, 2.1vw, 1.85rem)/1.15 Georgia,serif}
+.live-table .board-heading span {white-space: nowrap; padding: 4px 8px; border: 1px solid #b08a524f; border-radius: 5px}
+.live-table .board-view .board-shell {
+  height: clamp(390px, 58dvh, 690px);
+  border: 5px solid #6a422b;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 50% 56%,#4b3328 0%,#2e1c1c 58%,#1c1315 100%);
+  box-shadow: 0 0 0 1px #ad8756, 0 0 0 4px #241513, 0 15px 30px #160c0eb0;
+}
+.live-table .board-view .graphics-control, .live-table .board-view .camera {
+  border-radius: 6px;
+  background: #281d1be8;
+  box-shadow: 0 2px 6px #130b0c77;
+  border-color: #a4825490;
+}
+.live-table .table-dock {
+  margin: 10px -1px 6px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--grain), linear-gradient(#38241d, #1e1415);
+  box-shadow: inset 0 0 0 1px #a8834f85, 0 5px 13px #100a0b8f;
+}
+.live-table .table-dock button {
+  height: 67px;
+  border-radius: 5px;
+  border: 1px solid #bd9c6c;
+  background: linear-gradient(160deg, var(--button-light), var(--button-dark));
+  color: var(--button-ink, #fff4de);
+  box-shadow: inset 0 0 0 2px #1a121448, inset 0 2px 0 #ffe7b44a, 0 3px 0 #160e10;
+  text-shadow: 0 1px #0003;
+}
+.live-table .table-dock button:nth-child(1) {--button-light:#eed49d;--button-dark:#b88643;--button-ink:#2c1c13}
+.live-table .table-dock button:nth-child(2) {--button-light:#487a52;--button-dark:#243c2c}
+.live-table .table-dock button:nth-child(3) {--button-light:#66507d;--button-dark:#332542}
+.live-table .table-dock button:nth-child(4) {--button-light:#955452;--button-dark:#512b31}
+.live-table .table-dock button:nth-child(5) {--button-light:#396a75;--button-dark:#21374b}
+.live-table .table-dock button:nth-child(6) {--button-light:#5e4f45;--button-dark:#342822}
+.live-table .table-dock button:disabled {opacity: .51}
+.live-table .table-dock button:hover:not(:disabled) {filter: brightness(1.16)}
+.live-table .table-dock button:active:not(:disabled) {transform: translateY(2px); box-shadow: inset 0 2px 6px #130b0c8c}
+.live-table .table-dock button span {font-size: clamp(.64rem, 1vw, .83rem)}
+.live-table .dock-icon {width: 23px; height: 23px; filter: drop-shadow(0 1px 1px #1a121465)}
+.live-table :is(button,a,select):focus-visible {outline: 2px solid #f4ce85;outline-offset: 2px}
+.live-table .drawer-close, .live-table .mobile-tabs {display: none}
+.live-table[data-appearance=normal] {
+  --ink:#352318;
+  --quiet:#604532;
+  --seam:#87633c;
+  background: radial-gradient(ellipse at 50% 12%,#ead8b0,#bb9975 60%,#845950);
+}
+.live-table[data-appearance=normal] :is(.panel,.hand) {
+  background: var(--grain),linear-gradient(#f4e6cb,#debf92);
+  box-shadow: inset 0 0 0 3px #c9a473, inset 0 0 0 4px #9d734a79, 0 8px 18px #4c31265e;
+}
+.live-table[data-appearance=normal] .roster-pill {background:var(--grain),linear-gradient(155deg,#573b2d,#2e201c);color:#fff0d0}
+.live-table[data-appearance=normal] .roster-pill.current {background:var(--grain),linear-gradient(145deg,#604d33,#303b2e)}
+.live-table[data-appearance=normal] :is(.panel,.hand) .eyebrow,
+.live-table[data-appearance=normal] .board-heading .eyebrow,
+.live-table[data-appearance=normal] .board-heading span {color: #563821}
+.live-table[data-appearance=normal] .roster-pill b {color: #fff0d0}
+.live-table[data-appearance=normal] .roster-pill small {color: #dacfaf}
+@media(prefers-color-scheme:light){
+  .live-table[data-appearance=device]{--ink:#352318;--quiet:#604532;--seam:#87633c;background:radial-gradient(ellipse at 50% 12%,#ead8b0,#bb9975 60%,#845950)}
+  .live-table[data-appearance=device] :is(.panel,.hand){background:var(--grain),linear-gradient(#f4e6cb,#debf92);box-shadow:inset 0 0 0 3px #c9a473,0 8px 18px #4c31265e}
+  .live-table[data-appearance=device] .roster-pill{background:var(--grain),linear-gradient(155deg,#573b2d,#2e201c);color:#fff0d0}
+  .live-table[data-appearance=device] .roster-pill.current{background:var(--grain),linear-gradient(145deg,#604d33,#303b2e)}
+  .live-table[data-appearance=device] :is(.panel,.hand) .eyebrow,.live-table[data-appearance=device] .board-heading :is(.eyebrow,span){color:#563821}
+  .live-table[data-appearance=device] .roster-pill b{color:#fff0d0}
+  .live-table[data-appearance=device] .roster-pill small{color:#dacfaf}
+}
+@media(max-width:1100px){
+  .live-table .game-page {padding-bottom: 78px; max-width: 900px}
+  .live-table .game-grid {display: block}
+  .live-table .game-grid .panel {display:none}
+  .live-table .game-grid .panel.mobile-open {
+    display: block;
+    position: fixed;
+    z-index: 6;
+    top: min(67px, 9dvh);
+    bottom: 65px;
+    left: 10px;
+    width: min(380px, calc(100% - 20px));
+    margin: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-shadow: inset 0 0 0 3px #241717,0 8px 38px #10090ad6;
+  }
+  .live-table .game-grid .agreements.mobile-open {left:auto;right:10px}
+  .live-table .drawer-close {display:block;float:right;padding:0;width:40px;height:40px;border-radius:5px}
+  .live-table .mobile-tabs {
+    display:flex;
+    position:fixed;
+    z-index:7;
+    inset:auto 0 0;
+    gap:8px;
+    background:var(--grain),#241716;
+    padding:6px max(10px,calc((100% - 880px)/2)) max(6px,env(safe-area-inset-bottom));
+    border-top:1px solid var(--metal);
+  }
+  .live-table .mobile-tabs button {flex:1;min-height:43px;border-radius:5px;background:linear-gradient(#335344,#202e28)}
+  .live-table .mobile-tabs button[aria-expanded=true] {border-color:#eabf7b;box-shadow:inset 0 0 0 1px #b98b4e}
+}
+@media(max-width:540px){
+  .live-table .topbar {height:51px;gap:5px;padding:0 7px}
+  .live-table .brand {gap:4px;white-space:normal;max-width:101px}
+  .live-table .brand-mark {font-size:1.18rem}
+  .live-table .top-actions {gap:4px}
+  .live-table .top-actions button {padding:4px 6px;min-height:42px;font-size:.69rem}
+  .live-table .room-code {white-space:normal;padding:4px;line-height:1.05;font-size:.60rem}
+  .live-table .game-page {padding:8px 9px 68px}
+  .live-table .roster-pill {max-width:148px}
+  .live-table .board-view .board-shell {height: min(101vw, 500px);border-width:4px}
+  .live-table .table-dock {gap:5px}
+  .live-table .table-dock button {height:56px}
+  .live-table .dock-icon {width:20px;height:20px}
+  .live-table .roster-pill small{font-size:.61rem}
+  .live-table .controls>.quiet{margin-left:0}
+  .live-table .controls>button{flex:0 1 auto}
+}

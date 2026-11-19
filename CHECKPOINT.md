@@ -2,6 +2,8 @@
 
 ## WP-3 implementation checkpoint — 2026-11-19
 
+- Visual rebuild and direct deed exchange added after the initial WP-3 checkpoint `4fffbaa`. Verified both board sizes, five simulated browser sizes, the model previews, and a pending deed swap in the browser. See `VISUAL-REVIEW.md` and `ASSET-LICENSES.md`. The published invite is still pending the Firebase provider support email and deployment login.
+
 - Added ten recolorable tokens, saved display and motion preferences, a six-action dock, a sortable two-column deed collection, enlarged deeds, filtered activity, and an agreement dashboard. Preserved the existing game data and board spaces.
 - Server enforces up to three valid proposal initiations, signatures tied to a specific revision, unanimous readiness, combined consideration, secured player loans, and automatic collected-rent or immediate sale-proceeds splits. Coalition cash pooling and deed titles follow the original rules. Per-asset contributions and contract-level payment ledgers remain open.
 - Production build and 27 tests passed. Two-client and three-client smoke programs passed. Browser checks covered classic Thane and extended London, Low zoom at phone width, buying Whitechapel Road, and reopening its deed after reload. Fixed an uncentered deed dialog and horizontal header overflow. Catch-up is integrated and still needs browser verification with missed events.

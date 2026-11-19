@@ -49,6 +49,19 @@ it('allows a player to withdraw readiness until every active player has voted',(
   expect(act(g,'a',{type:'continue'}).phase).toBe('roll');
 });
 
+it('exchanges two deeds only after the recipient signs, with price and buildings intact',()=>{
+  let g=setup();
+  g.buildings['old-kent']=2;
+  g=offer(g,'a','b',{kind:'combined',give:{cash:0,property:'old-kent'},receive:{cash:0,property:'whitechapel'}});
+  const offerId=g.economy!.agreements.at(-1)!.id;
+  expect(g.ownership).toMatchObject({'old-kent':'a',whitechapel:'b'});
+  expect(()=>act(g,'c',{type:'respond',data:{id:offerId,accept:true}})).toThrow();
+  g=act(g,'b',{type:'respond',data:{id:offerId,accept:true}});
+  expect(g.ownership).toMatchObject({'old-kent':'b',whitechapel:'a'});
+  expect(g.players.map(player=>player.cash)).toEqual([12_000_000,12_000_000,12_000_000]);
+  expect(g.buildings['old-kent']).toBe(2);
+});
+
 it('applies a signed discount before splitting collected rent without increasing the money supply',()=>{
   let g=setup();
   const property='old-kent';

@@ -1,6 +1,8 @@
 import {colors,type Space,type Theme} from '../shared/board.js';
 import {locationMotif,locationVariant} from './locationArt.js';
 import {CanvasTexture, SRGBColorSpace} from 'three';
+import {RoundedBox} from '@react-three/drei';
+import {MiniatureModel} from './MiniatureModel.js';
 
 const facades = new Map<string, CanvasTexture>();
 
@@ -43,7 +45,62 @@ function Facade({width,height,color,floors,storefront=false}:{width:number;heigh
   </mesh>;
 }
 
-export default function PropertyEmblem({s,theme,small,detail}:{s:Space;theme:Theme;small:boolean;detail:boolean}){
+type Props = {s:Space;theme:Theme;small:boolean;detail:boolean};
+const rowHomes = ['suburban/building-type-a','suburban/building-type-h','suburban/building-type-o','suburban/building-type-q'];
+const towers = ['commercial/building-skyscraper-a','commercial/building-skyscraper-c','commercial/building-skyscraper-d'];
+const shops = ['commercial/building-f','commercial/building-n','commercial/low-detail-building-wide-a','commercial/low-detail-building-wide-b'];
+
+function modelFor(s: Space, theme: Theme) {
+  const motif = locationMotif(s.id, theme), variant = locationVariant(s.id,theme);
+  switch(motif) {
+    case 'mall': return s.id === 'trafalgar' ? shops[1] : shops[2];
+    case 'estate': case 'tower': return towers[variant % towers.length];
+    case 'apartments': return shops[variant % shops.length];
+    case 'market': case 'plaza': return shops[variant % shops.length];
+    case 'landmark': return shops[(variant+1) % shops.length];
+    case 'street': return theme==='thane'&&s.id==='park' ? shops[0] : rowHomes[variant % rowHomes.length];
+    case 'garden': return 'suburban/tree-small';
+    case 'water': return 'industrial/water-tower';
+    case 'industry': return 'industrial/building-g';
+    case 'station': return 'railway/train-locomotive-a';
+    case 'bridge': return 'roads/road-bridge';
+    case 'highway': return 'roads/road-straight';
+    case 'junction': return 'roads/road-crossroad';
+  }
+}
+
+export default function PropertyEmblem(props: Props) {
+  const {s,theme,small,detail} = props;
+  const motif = locationMotif(s.id,theme);
+  const scene = modelFor(s,theme);
+  const accent = colors[s.group??''] ?? '#b49b72';
+  const compact = small ? .86 : 1;
+  const grounds = ['highway','junction','bridge'].includes(motif);
+  const landscape = grounds || motif === 'garden' || motif === 'water';
+  const street = motif==='street'&&!(theme==='thane'&&s.id==='park');
+
+  return <group position={[0,.10,.245]} scale={compact}>
+    <RoundedBox position={[0,.018,0]} args={[.61,.04,.395]} radius={.015} smoothness={2} receiveShadow>
+      <meshStandardMaterial color={landscape?'#4c6952':'#d1b98e'} roughness={.72}/>
+    </RoundedBox>
+    <mesh position={[0,.033,.182]}><boxGeometry args={[.51,.014,.024]}/><meshStandardMaterial color={accent} roughness={.52}/></mesh>
+    <MiniatureModel asset={scene} bounds={motif==='estate'?[.30,.39,.25]:street?[.30,.36,.28]:[.55,.40,.34]}
+      at={[motif==='estate'||street?-.11:0,.038,0]} turn={motif==='station'?Math.PI/2:0}
+      shadow={detail} fallback={<group position={[0,-.107,-.215]}><FallbackEmblem {...props} small={false}/></group>}/>
+    {motif==='estate'&&<MiniatureModel asset={towers[(locationVariant(s.id,theme)+1)%towers.length]}
+      bounds={[.24,.33,.26]} at={[.15,.04,-.05]} turn={.15} shadow={detail}/>}
+    {street&&<MiniatureModel asset={rowHomes[(locationVariant(s.id,theme)+1)%rowHomes.length]}
+      bounds={[.22,.27,.25]} at={[.14,.038,.025]} shadow={detail}/>}
+    {detail&&motif==='estate'&&<MiniatureModel asset="suburban/tree-small" bounds={[.085,.12,.085]} at={[.13,.04,.12]}/>}
+    {detail&&grounds&&<MiniatureModel asset="suburban/tree-small" bounds={[.10,.14,.10]} at={[.221,.037,-.114]}/>}
+    {detail&&motif==='garden'&&<>
+      <MiniatureModel asset="suburban/tree-small" bounds={[.14,.22,.14]} at={[-.19,.037,.07]} />
+      <MiniatureModel asset="suburban/tree-small" bounds={[.13,.19,.13]} at={[.20,.037,-.07]} />
+    </>}
+  </group>;
+}
+
+function FallbackEmblem({s,theme,small,detail}:Props){
   const motif=locationMotif(s.id,theme),variant=locationVariant(s.id,theme),accent=colors[s.group||'']||'#b5a979';
   const stone=<meshStandardMaterial color="#e8dbb9" roughness={.54}/>;
   const ink=<meshStandardMaterial color="#345449" metalness={.08} roughness={.64}/>;
