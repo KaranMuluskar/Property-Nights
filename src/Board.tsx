@@ -13,6 +13,7 @@ import {paintEventIcon} from './eventArtwork.js';
 import PremiumDie from './PremiumDie.js';
 import {MiniatureModel} from './MiniatureModel.js';
 import {SpaceMiniature} from './SpaceMiniature.js';
+import {TokenGlyph,tokenName} from './TokenGlyph.js';
 
 const BOARD_SPAN = 10.7;
 
@@ -135,10 +136,11 @@ function Tile({s,i,g,onSelect,selected,detail}:{s:Space;i:number;g:Game;onSelect
 </RoundedBox><RoundedBox position={[0,.062,0]} args={[w-.08,.045,d-.08]} radius={.021} smoothness={2} receiveShadow>
   <meshStandardMaterial color={hover||selected?'#efc675':'#aa7848'} metalness={.38} roughness={.48}/>
 </RoundedBox><mesh position={[0,.086,0]} receiveShadow rotation={[-Math.PI/2,0,0]}><planeGeometry args={[w-.121,d-.121]}/><meshStandardMaterial map={texture} roughness={.87}/></mesh>{owner&&<mesh position={[0,.107,d/2-.055]}><boxGeometry args={[w-.09,.035,.055]}/><meshStandardMaterial color={owner.color} emissive={owner.color} emissiveIntensity={.22}/></mesh>}{level>0&&<group>{Array.from({length:level===5?1:level},(_,j)=><Building key={j} hotel={level===5} x={(j-((level===5?1:level)-1)/2)*.17}/>)}</group>}{s.kind==='property'&&<PropertyEmblem s={s} theme={g.config.theme} small={g.config.size===52} detail={detail}/>}{s.kind==='event'&&<EventIcon community={s.event==='community'} side={Math.floor(i*4/g.config.size)} width={w}/>}{['go','jail','free','gotojail'].includes(s.kind)&&<CornerScene kind={s.kind}/>}{['rail','utility','incomeTax','superTax'].includes(s.kind)&&<SpaceMiniature space={s} compact={g.config.size===52} detail={detail}/>}</group>}
-function Token({player,index,size,highlighted,onMove}:{player:Player;index:number;size:number;highlighted:boolean;onMove?:()=>void}){
+function Token({player,index,size,highlighted,onMove,badge}:{player:Player;index:number;size:number;highlighted:boolean;onMove?:()=>void;badge:()=>HTMLSpanElement|undefined}){
   const ref=useRef<any>(null),current=useRef(player.position);
+  const marker=useMemo(()=>new Vector3(),[]);
   const initial=useRef(tokenLayout(player.position,size,Boolean(player.jail),index)).current;
-  useFrame((_,delta)=>{
+  useFrame(({camera,size:viewport},delta)=>{
     const token=ref.current;
     if(!token)return;
     const remaining=(player.position-current.current+size)%size;
@@ -150,6 +152,17 @@ function Token({player,index,size,highlighted,onMove}:{player:Player;index:numbe
     const distance=Math.hypot(dx,dz),step=Math.min(distance,delta*5);
     if(distance>0){token.position.x+=dx/distance*step;token.position.z+=dz/distance*step;}
     if(moving&&distance<=step+.001)current.current=next;
+    const label=badge();
+    if(label){
+      marker.set(token.position.x,token.position.y+.55,token.position.z).project(camera);
+      const visible=marker.z>-1&&marker.z<1&&Math.abs(marker.x)<1&&Math.abs(marker.y)<1;
+      label.style.visibility=visible?'visible':'hidden';
+      if(visible){
+        const x=(marker.x*.5+.5)*viewport.width+(index%3-1)*22;
+        const y=(.5-marker.y*.5)*viewport.height-Math.floor(index/3)*8;
+        label.style.transform=`translate3d(${x}px,${y}px,0) translate(-50%,-50%)`;
+      }
+    }
   });
   return <group ref={ref} position={[initial.x*BOARD_SPAN,.12,initial.z*BOARD_SPAN]}
     scale={player.position===size/4?.62:.81} onClick={onMove?e=>{if(e.delta<=5){e.stopPropagation();onMove()}}:undefined}>
@@ -163,4 +176,12 @@ function Token({player,index,size,highlighted,onMove}:{player:Player;index:numbe
   </group>;
 }
 function CameraFocus({selected,size,controls}:{selected:number|null;size:number;controls:RefObject<any>}){const time=useRef(0);useEffect(()=>{time.current=selected===null?0:1.1},[selected]);useFrame((state,delta)=>{if(time.current<=0||selected===null||!controls.current)return;time.current=Math.max(0,time.current-delta);const [x,z]=point(selected,size),ease=Math.min(1,delta*3);controls.current.target.lerp(new Vector3(x*.7,0,z*.7),ease);state.camera.position.lerp(new Vector3(x+7,10,z+8),ease);controls.current.update()});return null;}
-export default function Board3D({g,onSelect,onMove,quality='high'}:{g:Game;onSelect:(i:number)=>void;onMove?:()=>void;quality?:'high'|'medium'}){const [cameraKey,setCameraKey]=useState(0),[selected,setSelected]=useState<number|null>(null),controls=useRef<any>(null),spaces=board(g.config.size),center=useMemo(()=>centerTexture(g.config.theme),[g.config.theme]);return <div className="board-shell"><button className="camera" onClick={()=>{setSelected(null);setCameraKey(k=>k+1)}}>⌖ Reset view</button><Canvas key={cameraKey} shadows={quality==='high'} camera={{position:[10.2,14.3,12.9],fov:35}} dpr={quality==='high'?[1,1.75]:[1,1.2]}><hemisphereLight intensity={quality==='high'?1.36:1.4} color="#f6e8d7" groundColor="#514048"/><directionalLight castShadow={quality==='high'} shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-normalBias={.022} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} position={[-4,9,5]} intensity={quality==='high'?2.32:1.95} color="#ffe9c3"/><directionalLight position={[5,7,-6]} intensity={.58} color="#9ec8be"/><TableFrame/><mesh position={[0,-.12,0]} receiveShadow><boxGeometry args={[BOARD_SPAN,.10,BOARD_SPAN]}/><meshStandardMaterial color="#38271e" roughness={.68}/></mesh><mesh position={[0,-.018,0]}><boxGeometry args={[8.095,.11,8.095]}/><meshStandardMaterial color="#0c3527" roughness={.94}/></mesh><mesh position={[0,.04,0]} receiveShadow rotation={[-Math.PI/2,0,0]}><planeGeometry args={[8.07,8.07]}/><meshStandardMaterial map={center} roughness={.78}/></mesh>{spaces.map((s,i)=><Tile key={s.id} s={s} i={i} g={g} selected={selected===i} detail={quality==='high'} onSelect={n=>{setSelected(n);onSelect(n)}}/>)}{g.players.filter(p=>!p.bankrupt).map(p=><Token key={p.id} player={p} index={g.players.filter(other=>!other.bankrupt&&other.position===p.position&&Boolean(other.jail)===Boolean(p.jail)).indexOf(p)} size={g.config.size} highlighted={g.phase==='move'&&g.players[g.turn]?.id===p.id} onMove={g.phase==='move'&&g.players[g.turn]?.id===p.id?onMove:undefined}/>)}<PremiumDie value={g.lastRoll?.[0]||1} trigger={`${g.turn}-${g.doubles}-${g.lastRoll?.join('-')||'idle'}`} x={-.5}/><PremiumDie value={g.lastRoll?.[1]||1} trigger={`${g.turn}-${g.doubles}-${g.lastRoll?.join('-')||'idle'}`} x={.5}/>{quality==='high'&&<ContactShadows position={[0,-.56,0]} opacity={.5} scale={15} blur={2.8} resolution={256} far={1.45}/>}<CameraFocus selected={selected} size={g.config.size} controls={controls}/><OrbitControls ref={controls} enablePan={true} enableDamping dampingFactor={.09} minDistance={3.5} maxDistance={32} minPolarAngle={.35} maxPolarAngle={1.2} target={[0,-.64,0]}/></Canvas></div>}
+export default function Board3D({g,onSelect,onMove,quality='high'}:{g:Game;onSelect:(i:number)=>void;onMove?:()=>void;quality?:'high'|'medium'}){const [cameraKey,setCameraKey]=useState(0),[selected,setSelected]=useState<number|null>(null),controls=useRef<any>(null),spaces=board(g.config.size),center=useMemo(()=>centerTexture(g.config.theme),[g.config.theme]);
+  const badges=useRef<Record<string,HTMLSpanElement>>({});
+  const tokenPlayers=g.players.filter(p=>!p.bankrupt);
+  return <div className="board-shell"><button className="camera" onClick={()=>{setSelected(null);setCameraKey(k=>k+1)}}>⌖ Reset view</button><Canvas key={cameraKey} shadows={quality==='high'} camera={{position:[10.2,14.3,12.9],fov:35}} dpr={quality==='high'?[1,1.75]:[1,1.2]}><hemisphereLight intensity={quality==='high'?1.36:1.4} color="#f6e8d7" groundColor="#514048"/><directionalLight castShadow={quality==='high'} shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-normalBias={.022} shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} position={[-4,9,5]} intensity={quality==='high'?2.32:1.95} color="#ffe9c3"/><directionalLight position={[5,7,-6]} intensity={.58} color="#9ec8be"/><TableFrame/><mesh position={[0,-.12,0]} receiveShadow><boxGeometry args={[BOARD_SPAN,.10,BOARD_SPAN]}/><meshStandardMaterial color="#38271e" roughness={.68}/></mesh><mesh position={[0,-.018,0]}><boxGeometry args={[8.095,.11,8.095]}/><meshStandardMaterial color="#0c3527" roughness={.94}/></mesh><mesh position={[0,.04,0]} receiveShadow rotation={[-Math.PI/2,0,0]}><planeGeometry args={[8.07,8.07]}/><meshStandardMaterial map={center} roughness={.78}/></mesh>{spaces.map((s,i)=><Tile key={s.id} s={s} i={i} g={g} selected={selected===i} detail={quality==='high'} onSelect={n=>{setSelected(n);onSelect(n)}}/>)}{tokenPlayers.map(p=><Token key={p.id} player={p} badge={()=>badges.current[p.id]} index={tokenPlayers.filter(other=>other.position===p.position&&Boolean(other.jail)===Boolean(p.jail)).indexOf(p)} size={g.config.size} highlighted={g.phase==='move'&&g.players[g.turn]?.id===p.id} onMove={g.phase==='move'&&g.players[g.turn]?.id===p.id?onMove:undefined}/>)}<PremiumDie value={g.lastRoll?.[0]||1} trigger={`${g.turn}-${g.doubles}-${g.lastRoll?.join('-')||'idle'}`} x={-.5}/><PremiumDie value={g.lastRoll?.[1]||1} trigger={`${g.turn}-${g.doubles}-${g.lastRoll?.join('-')||'idle'}`} x={.5}/>{quality==='high'&&<ContactShadows position={[0,-.56,0]} opacity={.5} scale={15} blur={2.8} resolution={256} far={1.45}/>}<CameraFocus selected={selected} size={g.config.size} controls={controls}/><OrbitControls ref={controls} enablePan={true} enableDamping dampingFactor={.09} minDistance={3.5} maxDistance={32} minPolarAngle={.35} maxPolarAngle={1.2} target={[0,-.64,0]}/></Canvas><div className="high-token-layer">{tokenPlayers.map(player=><span key={player.id}
+    ref={element=>{if(element)badges.current[player.id]=element;else delete badges.current[player.id]}}
+    className={'high-token-badge '+(g.phase==='move'&&g.players[g.turn]?.id===player.id?'can-move':'')}
+    style={{color:player.color}} aria-label={player.name+' · '+tokenName(player.token)}>
+    <TokenGlyph type={player.token}/><b>{player.name.slice(0,2)}</b>
+  </span>)}</div></div>}

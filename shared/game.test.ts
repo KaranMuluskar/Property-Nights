@@ -62,6 +62,16 @@ describe('WP-2 movement and voting',()=>{
   });
 });
 
+it('opens a bank auction as soon as two of three eligible players approve',()=>{
+  let g=started();
+  for(const id of ['c','d'])g.players.push({...g.players[1],id,name:id});
+  g=rollAndMove(g,[1,2]);
+  g=act(g,'a',{type:'decline'});
+  expect(g.pending).toMatchObject({type:'auctionVote',yesRequired:2});
+  for(const actor of ['b','c'])g=act(g,actor,{type:'voteAuction',data:{yes:true}});
+  expect(g.pending?.type).toBe('auction');
+});
+
 describe('Jail and Just Visiting',()=>{
   it.each([40,52] as const)('keeps normal landings out of jail on the %i-space board',size=>{
     const game=started();

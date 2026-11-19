@@ -29,6 +29,9 @@ export type Coalition={id:string;members:[string,string];split:typeof coalitionS
 export type Obligation={id:string;from:string;to:string|null;amount:number;reason:string;loan?:string;property?:string};
 export type Economy={
   round:number;roundTurns:string[];ready:string[];everBought:string[];resale:string[];
+  lapSteps?:Record<string,number>;
+  lapComplete?:string[];
+  afterNegotiation?:'roll'|'end';
   reserves?:Record<string,number>;
   initiations?:Record<string,number>;
   endedShares?:string[];
@@ -315,6 +318,7 @@ export function executeAgreement(g:Game,agreement:Agreement,log?:(text:string)=>
       const {installments,fee}=bankPresets[terms.preset];
       changeCash(g,a,terms.principal);
       newLoan(g,id,from,null,Math.ceil(terms.principal*(100+fee)/100),installments,terms.collateral);
+      log?.(`${b.name} authorized a bank loan of ${terms.principal.toLocaleString()} to ${a.name}.`);
       break;
     }
     case 'coalition':

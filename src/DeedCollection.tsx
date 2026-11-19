@@ -40,8 +40,8 @@ export function DeedCollection({g,spaces,onSelect}:{g:Game;spaces:Space[];onSele
   </section>;
 }
 
-export function DeedDialog({space,g,onClose,onBuild,onTrade,showModel,motion}:{
-  space:Space;g:Game;onClose:()=>void;onBuild?:()=>void;onTrade?:()=>void;showModel:boolean;motion:boolean;
+export function DeedDialog({space,g,onClose,onBuild,onTrade,showModel,motion,buildIssue}:{
+  space:Space;g:Game;onClose:()=>void;onBuild?:()=>void;onTrade?:()=>void;showModel:boolean;motion:boolean;buildIssue?:string;
 }){
   const ref=useRef<HTMLDialogElement>(null),previous=useRef<HTMLElement|null>(null);
   useEffect(()=>{
@@ -88,6 +88,7 @@ export function DeedDialog({space,g,onClose,onBuild,onTrade,showModel,motion}:{
       {hasModel&&showModel?<Suspense fallback={<Artwork space={space} g={g}/>}><Miniature space={space} theme={g.config.theme} motion={motion}/></Suspense>:<Artwork space={space} g={g}/>}
       <dl className="deed-grid">{rows.map(([key,value],index)=><div key={index+':'+key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       {onBuild&&<button className="primary" onClick={onBuild}>Build · {money(space.houseCost!)}</button>}
+      {buildIssue&&<p className="deed-build-issue">{buildIssue}</p>}
       {onTrade&&<button className="primary" onClick={onTrade}>Offer trade</button>}
     </section>
   </dialog>;

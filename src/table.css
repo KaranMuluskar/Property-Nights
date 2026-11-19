@@ -158,6 +158,37 @@
 .live-table .table-dock button:hover:not(:disabled) {filter: brightness(1.16)}
 .live-table .table-dock button:active:not(:disabled) {transform: translateY(2px); box-shadow: inset 0 2px 6px #130b0c8c}
 .live-table .table-dock button span {font-size: clamp(.64rem, 1vw, .83rem)}
+.dock-notice {padding: 9px 12px; background:#342b21; color:#f7deb1;border:1px solid #9b754f;border-radius:6px}
+.invite-profile {max-width: 1100px; margin: clamp(18px,5vw,65px) auto; display: grid; grid-template-columns: 1.1fr 1fr; gap: 1px; padding: 0 14px}
+.app .brand-home {color:#f4e6c8}
+.invite-profile section {padding: clamp(18px,4vw,36px); border: 1px solid #9c744b; border-radius: 10px; background: linear-gradient(145deg,#553729,#251918);color:#f4e6c8;box-shadow: inset 0 0 0 3px #201311,0 12px 30px #0b080760}
+.invite-preview {text-align:center}
+.invite-preview .invite-portrait {width:86px;height:86px;margin:8px auto;font-size:2.6rem;border:2px solid #b68a50;border-radius:50%;background:#3a584b}
+.invite-preview h1 {font-size:clamp(2.1rem,6vw,3.9rem);overflow-wrap:anywhere;margin-bottom:.25em}
+.invite-swatch {display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:middle;border:1px solid #f5deb3}
+.invite-actions button {margin:4px 5px 4px 0}
+.invite-actions label {display:block;margin:10px 0}
+.invite-actions input {width:100%}
+.invite-token-gallery {display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:4px}
+.invite-token-gallery button {display:grid;justify-items:center;gap:4px;padding:6px;font-size:.69rem}
+.invite-profile button[aria-pressed=true] {outline:2px solid #f3c078;outline-offset:1px}
+.invite-token-gallery svg {width:26px;height:26px}
+.invite-token {height:150px;display:grid;place-items:center;background:#253f34;border-radius:9px}
+.invite-token svg {width:83px;height:83px}
+.app[data-appearance=normal] .invite-actions {background:linear-gradient(145deg,#f4e7cb,#d9bc8e);color:#322319}
+@media(max-width:700px){.invite-profile{grid-template-columns:1fr;max-width:510px}.invite-preview .miniature-showcase{height:126px}}
+.low-token,.high-token-badge {color:#e8ba72;background:#24362d;border:1px solid #f7ead2;box-shadow:0 2px 4px #171d19b0}
+.low-token {position:absolute;z-index:3;display:grid;place-items:center;width:22px;height:22px;padding:2px;border-radius:50%;transform:translate(-50%,-50%);transition:left .34s ease-out,top .34s ease-out;touch-action:none}
+.low-token.crowded {width:17px;height:17px;padding:1px;font-size:.66rem}
+.low-token.token-picked,.low-token:hover:not(:disabled),.low-token:focus-visible{z-index:5;background:#254338;transform:translate(-50%,-50%)}
+.low-token svg {width:100%;height:100%;filter:drop-shadow(0 1px #050f0a)}
+.low-token.can-move,.high-token-badge.can-move {outline:2px solid #ffe18d;outline-offset:1px}
+.board-token-name {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding:3px 6px;border-radius:4px;background:#162a21;color:#fff3bc;font-size:.69rem;white-space:nowrap;pointer-events:none}
+.high-token-layer {position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.high-token-badge {position:absolute;top:0;left:0;visibility:hidden;display:flex;align-items:center;gap:2px;padding:3px;border-radius:5px;font:700 .58rem/1 sans-serif;white-space:nowrap}
+.high-token-badge svg {width:13px;height:13px}
+.high-token-badge b {color:#faecd2}
+.app[data-motion=reduced] .low-token {transition:none}
 .live-table .dock-icon {width: 23px; height: 23px; filter: drop-shadow(0 1px 1px #1a121465)}
 .live-table :is(button,a,select):focus-visible {outline: 2px solid #f4ce85;outline-offset: 2px}
 .live-table .drawer-close, .live-table .mobile-tabs {display: none}

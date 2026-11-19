@@ -47,7 +47,7 @@ try{
   }
   for(const who of [b,c])await who.request(path+'/join','POST');
   for(const who of clients)await join(who);
-  await action(a,'config',{negotiationInterval:1,size:52});
+  await action(a,'config',{size:52});
   for(const who of clients)await action(who,'ready');
   await action(a,'start');
   let g=await state();
@@ -74,7 +74,7 @@ try{
   assert.equal(g.players[0].position,roll[0]+roll[1]);
 
   let voted=false;
-  for(let attempt=0;attempt<90;attempt++){
+  for(let attempt=0;attempt<220;attempt++){
     g=await state();
     if(g.phase==='negotiation'){
       if(voted)break;
@@ -83,10 +83,12 @@ try{
     }
     const acting=clients.find(who=>who.profile.id===g.players[g.turn].id)!;
     if(g.pending?.type==='purchase'){
-      if(!voted)await action(acting,'decline');
-      else await action(acting,'buy');
+      await action(acting,'decline');
     }else if(g.pending?.type==='auctionVote'){
-      for(const voter of g.pending.voters)await action(clients.find(who=>who.profile.id===voter)!,'voteAuction',{yes:true});
+      for(const voter of g.pending.voters){
+        if((await state()).pending?.type!=='auctionVote')break;
+        await action(clients.find(who=>who.profile.id===voter)!,'voteAuction',{yes:!voted});
+      }
     }else if(g.pending?.type==='auction'){
       const peers=clients.filter(who=>who!==acting);
       c.socket.disconnect();
@@ -101,6 +103,7 @@ try{
   }
   g=await state();
   assert.equal(g.phase,'negotiation');
+  assert.equal(g.economy?.lapComplete?.length,clients.length);
   assert.ok(voted,'No bank auction was exercised');
 
   await action(a,'propose',{to:b.profile.id,terms:{kind:'loan',principal:1_200_000,instalments:6,feePercent:0,borrower:b.profile.id}});
@@ -114,7 +117,7 @@ try{
   await action(c,'chat',{text:'WP-2 table check'});
   for(const who of clients)await action(who,'continue');
   g=await state(a);
-  assert.equal(g.phase,'roll');
+  assert.ok(g.phase==='end'||g.phase==='roll');
   assert.equal(g.economy!.agreements.at(-1)!.signatures.length,2);
   assert.equal(g.economy!.loans[0].remaining,1_200_000);
   assert.equal(g.economy!.chat.at(-1)!.text,'WP-2 table check');

@@ -2,7 +2,7 @@ import {describe,expect,it} from 'vitest';
 import {board} from './board.js';
 import {parseBid} from './auction.js';
 import {balance,bankValue,charge,discountRent,economy,pledged} from './economy.js';
-import {act,createGame,fromProfile,type Game,type Profile} from './game.js';
+import {act,constructionIssue,createGame,fromProfile,type Game,type Profile} from './game.js';
 
 const profile=(id:string):Profile=>({id,name:id,avatar:'🎲',color:'#aabbcc',token:'car',games:0,wins:0});
 function started(count=3){
@@ -30,19 +30,74 @@ describe('WP-2 economy',()=>{
     expect(()=>parseBid('1e6','K',0)).toThrow();
   });
 
-  it('opens negotiation only after a complete configured round and requires unanimous readiness after reload',()=>{
+  it.each([40,52] as const)('opens negotiation after the last full lap and landing resolve on the %i-space board',size=>{
     let g=started();
-    g.config.negotiationInterval=1;
+    g.config.size=size;
     for(const actor of ['a','b','c']){g.phase='end';g=act(g,actor,{type:'end'});}
-    expect(g.phase).toBe('negotiation');
+    expect(g.phase).toBe('roll');
     expect(g.economy?.round).toBe(1);
+    g.players[0].position=g.players[1].position=size-2;
+    g.players[2].position=size-1;
+    g.economy!.lapSteps={a:size-2,b:size-2,c:size-1};
+    for(const actor of ['a','b']){
+      g=act(g,actor,{type:'roll'},()=>[1,1]);
+      g=act(g,actor,{type:'move'});
+      expect(g.phase).toBe('end');
+      g=act(g,actor,{type:'end'});
+    }
+    g=act(JSON.parse(JSON.stringify(g)),'c',{type:'roll'},()=>[1,1]);
+    g=act(g,'c',{type:'move'});
+    expect(g.economy?.lapComplete).toEqual(['a','b','c']);
+    expect(g.pending?.type).toBe('purchase');
+    g=act(g,'c',{type:'buy'});
+    expect(g.phase).toBe('negotiation');
     expect(()=>act(g,'a',{type:'roll'})).toThrow();
     for(const actor of ['a','b'])g=act(g,actor,{type:'continue'});
     g=JSON.parse(JSON.stringify(g));
     expect(g.phase).toBe('negotiation');
     g=act(g,'c',{type:'continue'});
-    expect(g.phase).toBe('roll');
-    expect(g.players[g.turn].id).toBe('a');
+    expect(g.phase).toBe('end');
+    expect(g.players[g.turn].id).toBe('c');
+    expect(g.economy?.lapComplete).toEqual([]);
+    expect(g.economy?.lapSteps).toEqual({});
+  });
+
+  it('requires physical forward travel before GO counts as a negotiation lap',()=>{
+    let g=started();
+    g.players[0].position=39;
+    g=act(g,'a',{type:'roll'},()=>[1,1]);
+    g=act(g,'a',{type:'move'});
+    expect(g.players[0].cash).toBe(14_000_000);
+    expect(g.economy!.lapSteps).toEqual({a:2});
+    expect(g.economy!.lapComplete).toEqual([]);
+  });
+
+  it('routes a bank loan during a normal turn and leaves personal funds unchanged for the approving manager',()=>{
+    let g=started();
+    g.ownership[title.id]='a';
+    g=act(g,'a',{type:'propose',data:{to:'b',terms:{kind:'bankLoan',principal:200_000,preset:'fast',collateral:[title.id]}}});
+    const id=g.economy!.agreements.at(-1)!.id;
+    expect(g.players.map(player=>player.cash)).toEqual([12_000_000,12_000_000,12_000_000]);
+    expect(()=>act(g,'c',{type:'respond',data:{id,accept:true}})).toThrow();
+    g=act(g,'b',{type:'respond',data:{id,accept:true}});
+    expect(g.players.map(player=>player.cash)).toEqual([12_200_000,12_000_000,12_000_000]);
+    expect(g.economy!.loans[0]).toMatchObject({lender:null,remaining:220_000,installments:3});
+    expect(pledged(g,title.id)).toBe(true);
+  });
+
+  it('reports why Build is unavailable using the same rule as the server action',()=>{
+    let g=started();
+    g.ownership[title.id]='a';
+    expect(constructionIssue(g,title.id,'a')).toMatch(/color group/);
+    g.ownership.whitechapel='a';
+    g.players[0].cash=100_000;
+    expect(constructionIssue(g,title.id,'a')).toMatch(/500K/);
+    expect(()=>act(g,'a',{type:'build',data:{id:title.id}})).toThrow(/500K/);
+    g.players[0].cash=12_000_000;
+    g=sign(g,'a','b',{kind:'bankLoan',principal:200_000,preset:'fast',collateral:[title.id]});
+    expect(constructionIssue(g,title.id,'a')).toMatch(/release this deed/);
+    g.phase='negotiation';
+    expect(constructionIssue(g,title.id,'a')).toMatch(/after negotiation/);
   });
 
   it('uses flat building bonuses and blocks a bank buyback below the reserve',()=>{

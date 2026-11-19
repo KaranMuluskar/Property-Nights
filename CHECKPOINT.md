@@ -2,6 +2,10 @@
 
 ## WP-3 implementation checkpoint — 2026-11-19
 
+- Live repairs resumed from `c21b0f7` after the workstation restart. The `wp3-pre-live-repair` tag preserves that baseline. Tests used isolated copies or fixtures and left the real saved matches in place.
+- Replaced round-triggered negotiations with saved per-player forward-travel and GO-crossing progress, and replaced percentage auction voting with strict majority. Added eligibility messaging, visible High and Low tokens, direct Banking and Bank Manager approvals, and profile review before seating.
+- Rebuilt and exercised the Windows package and public HTTPS hosting. The launcher waits for Cloudflare registration and route publication. Two test sessions exchanged real WebSocket traffic over the public host and restored the same saved room on a new hostname. See `WP3-BUTTON-MATRIX.md` for the tested controls. The next acceptance step is a fresh two-account Google login using the new invitation, including the guest profile screen, followed by a physical-phone check.
+
 - Visual rebuild and direct deed exchange added after the initial WP-3 checkpoint `4fffbaa`. Verified both board sizes, five simulated browser sizes, the model previews, and a pending deed swap in the browser. See `VISUAL-REVIEW.md` and `ASSET-LICENSES.md`. The published invite is still pending the Firebase provider support email and deployment login.
 
 - Added ten recolorable tokens, saved display and motion preferences, a six-action dock, a sortable two-column deed collection, enlarged deeds, filtered activity, and an agreement dashboard. Preserved the existing game data and board spaces.

@@ -11,7 +11,7 @@ const root=process.cwd();
 if(existsSync('.env'))process.loadEnvFile('.env');
 const hostKey=randomBytes(32).toString('hex');
 let port,local;
-let tunnel,server,room,publicOrigin,monitor;
+let tunnel,server,room,publicOrigin,monitor,tunnelDiagnostic;
 let stopping=false,working=false;
 
 async function request(url,options={}){
@@ -52,19 +52,24 @@ async function brokerReady(){
 }
 function spawnTunnel(bin){
   return new Promise((resolve,reject)=>{
+    tunnelDiagnostic='';
     const child=spawn(bin,['tunnel','--url',local,'--protocol','http2'],{windowsHide:true,stdio:['ignore','pipe','pipe']});
     tunnel=child;
-    const timer=setTimeout(()=>reject(Error('Timed out waiting for a Quick Tunnel URL')),40000);
-    const fail=()=>{clearTimeout(timer);reject(Error('Cloudflare Tunnel stopped before producing an invite'))};
+    let origin,registered=false;
+    const timer=setTimeout(()=>reject(Error('Timed out waiting for Cloudflare to register the tunnel')),40000);
+    const fail=()=>{clearTimeout(timer);reject(Error('Cloudflare Tunnel stopped before registering the invite'))};
     const inspect=line=>{
+      if(/\b(?:ERR|WRN)\b/.test(line))tunnelDiagnostic=line.replace(/https?:\/\/[^\s"]+/g,'[address]').slice(0,220);
       const url=line.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/)?.[0];
-      if(url){clearTimeout(timer);resolve(url);}
+      if(url)origin=url;
+      if(line.includes('Registered tunnel connection'))registered=true;
+      if(origin&&registered){clearTimeout(timer);resolve(origin);}
     };
     for(const stream of [child.stdout,child.stderr])createInterface({input:stream}).on('line',inspect);
     child.once('error',fail);
     child.once('exit',()=>{
       fail();
-      if(!stopping&&room){message({error:'Cloudflare Tunnel disconnected. Restart hosting to create a new link.'});stop();}
+      if(!stopping&&room)void stop().then(()=>message({error:'Cloudflare Tunnel disconnected. Restart hosting to create a new link.'}));
     });
   });
 }
@@ -96,11 +101,15 @@ async function launch(settings){
     local='http://127.0.0.1:'+port;
     message({status:'Checking the Firebase sign-in page'});
     await brokerReady();
-    message({status:'Starting Cloudflare Quick Tunnel'});
+    message({status:'Starting Cloudflare Quick Tunnel',connection:'Server starting · HTTPS tunnel connecting'});
     publicOrigin=await spawnTunnel(await cloudflared());
+    const routeRegisteredAt=Date.now();
     server=spawn(process.execPath,['--import','tsx','server/index.ts'],{
       cwd:root,windowsHide:true,stdio:['ignore','ignore','ignore'],
       env:{...process.env,BASE_URL:publicOrigin,PORT:String(port),DEV_AUTH:'false',PN_HOST_CONTROL:hostKey}
+    });
+    server.once('exit',()=>{
+      if(!stopping&&room)void stop().then(()=>message({error:'The game server stopped. Reopen the saved room to resume.'}));
     });
     let owners;
     for(let i=0;i<25&&!owners;i++){
@@ -111,23 +120,44 @@ async function launch(settings){
     if(!owners?.length)throw Error('Sign in locally once with your Google account before hosting');
     const owner=owners.find(p=>p.id===settings.owner)||owners.find(p=>p.id===process.env.PN_HOST_ACCOUNT);
     if(!owner&&owners.length!==1){message({owners});throw Error('Choose your Google profile and press Host again');}
-    let available=false;
-    for(let i=0;i<14&&!available;i++){
-      const r=await request(publicOrigin+'/api/auth/options').then(r=>r.ok?r.json():null).catch(()=>null);
-      available=Boolean(r?.google&&!r.local);
-      if(!available)await pause(450);
+    message({owners,owner:(owner??owners[0]).id});
+    let available=false,diagnostic='No response';
+    // Let Cloudflare publish the just-registered hostname before asking local DNS.
+    const publicationDelay=6500-(Date.now()-routeRegisteredAt);
+    if(publicationDelay>0)await pause(publicationDelay);
+    const deadline=Date.now()+28000;
+    while(!available&&Date.now()<deadline){
+      try{
+        const response=await request(publicOrigin+'/api/auth/options',{signal:AbortSignal.timeout(3200)});
+        diagnostic='HTTP '+response.status;
+        if(response.ok){
+          const auth=await response.json();
+          available=Boolean(auth.google&&!auth.local);
+          if(!available)diagnostic='Google sign-in is unavailable on the public endpoint';
+        }
+      }catch(error){diagnostic=error.cause?.code??error.name;}
+      if(!available)await pause(650);
     }
-    if(!available)throw Error('The public game endpoint could not be verified');
+    if(!available)throw Error('Public game verification failed ('+diagnostic+').'+(tunnelDiagnostic?' '+tunnelDiagnostic:''));
     const game=await control('open',{...settings,owner:(owner??owners[0]).id});
     room=game.id;
     const invite=publicOrigin+'/?game='+room;
-    message({status:'Hosting · '+game.config.theme+' · '+game.config.maxPlayers+' seats',invite,room,play:!settings.hostOnly});
+    const playingHost=!game.hostOnly&&game.players.some(player=>player.id===game.host);
+    const mode=playingHost?'Host & Play':'Host Only';
+    const config=game.config;
+    message({status:'Hosting '+room,connection:'Server online · HTTPS tunnel online',
+      match:[mode,config.theme,config.size+' spaces',config.maxPlayers+' seats',config.startingBalance/1e6+'M start'].join(' · '),
+      invite,room,play:playingHost});
     monitor=setInterval(async()=>{
       const active=room;
       if(!active)return;
       try{
         const game=await control(active);
-        if(room===active)message({players:game.players.map(p=>p.name+(p.connected?' · online':' · offline')+(p.ready?' · ready':'')),lobby:game.status==='lobby',playing:game.status==='playing'});
+        if(room===active)message({
+          players:game.players.map(p=>p.name+(p.connected?' · online':' · offline')+(p.ready?' · ready':'')),
+          canStart:game.status==='lobby'&&game.players.length>=2&&game.players.every(p=>p.ready),
+          playing:game.status==='playing',
+        });
       }catch{}
     },2500);
   }catch(error){await stop();message({error:error.message});}
@@ -138,7 +168,7 @@ async function stop(){
   const children=[tunnel,server].filter(Boolean);
   for(const child of children){if(child.exitCode===null)child.kill();}
   tunnel=undefined;server=undefined;
-  message({status:'Hosting stopped',clear:true});
+  message({status:'Hosting stopped',connection:'Server offline · HTTPS tunnel offline',clear:true});
 }
 const stdin=createInterface({input:process.stdin});
 stdin.on('line',async line=>{

@@ -62,7 +62,10 @@ function summary(g:Game,a:Agreement){
     const total=Math.ceil(t.principal*(100+fee)/100);
     rows.push(player(t.kind==='loan'?t.borrower:a.from)+' borrows '+money(t.principal)+' · '+(t.kind==='loan'?'fixed interest ':'fee ')+money(total-t.principal));
     rows.push(count+' GO installments · up to '+money(Math.ceil(total/count))+' each · '+money(total)+' total');
-    if(t.kind==='bankLoan')rows.push('Collateral · '+t.collateral.map(title).join(', '));
+    if(t.kind==='bankLoan'){
+      rows.push('The bank pays '+money(t.principal)+' after '+player(a.to)+' approves as Bank Manager.');
+      rows.push('Collateral · '+t.collateral.map(title).join(', ')+' · released when the loan is fully repaid.');
+    }else rows.push(player(t.borrower===a.from?a.to:a.from)+' lends '+money(t.principal)+' from their available cash after both players sign.');
   }
   if(t.kind==='combined'){
     for(const [id,side] of [[a.from,t.give],[a.to,t.receive]] as const){
@@ -81,9 +84,9 @@ function summary(g:Game,a:Agreement){
   return rows;
 }
 
-function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initialDeed?:string}&Props){
+function ProposalForm({g,self,act,counter,initialDeed,banking=false}:{counter?:Agreement;initialDeed?:string;banking?:boolean}&Props){
   const swapCounter=deedExchange(counter?.terms)?counter.terms:undefined;
-  const [kind,setKind]=useState<ProposalKind>(swapCounter?'exchange':counter?.terms.kind??'sale');
+  const [kind,setKind]=useState<ProposalKind>(banking?'bankLoan':swapCounter?'exchange':counter?.terms.kind??'sale');
   const [recipient,setRecipient]=useState('');
   const [property,setProperty]=useState(swapCounter?.receive.property??initialDeed??''),[swap,setSwap]=useState(swapCounter?.give.property??'');
   const [amount,setAmount]=useState(0),[deferred,setDeferred]=useState(0),[count,setCount]=useState(3),[fee,setFee]=useState(10);
@@ -139,7 +142,9 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
       case 'sale':if(!selected)return;terms={kind,property:selected.id,swap:swap||undefined,cash:amount,deferred,instalments:count,discount:rule};break;
       case 'rent':if(!rule)return;terms={kind,discount:rule};break;
       case 'loan':terms={kind,principal:amount,borrower:selfBorrows?self.id:to,feePercent:fee,instalments:count,discount:rule,collateral:borrowerDeeds.filter(s=>collateral.includes(s.id)).map(s=>s.id)};break;
-      case 'bankLoan':terms={kind,principal:amount,preset,collateral:yours.filter(s=>collateral.includes(s.id)).map(s=>s.id)};break;
+      case 'bankLoan':
+        if(amount<=0||amount>mortgage)return;
+        terms={kind,principal:amount,preset,collateral:yours.filter(s=>collateral.includes(s.id)).map(s=>s.id)};break;
       case 'coalition':terms={kind,split};break;
       case 'dissolve':terms={kind};break;
       case 'adjustment':terms={kind,amount};break;
@@ -155,14 +160,16 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
     else act({type:'propose',data:{to,terms:preview,note}});
   }
   return <form className="proposal-form" onSubmit={submit}>
-    <label>Agreement<select value={kind} onChange={e=>{setKind(e.target.value as ProposalKind);setAmount(0);setProperty(initialDeed??'');setSwap('');setDiscount(0)}}>
-      {Object.entries(proposalLabels).filter(([key])=>(key!=='adjustment'||g.config.banker===self.id)&&(key!=='dissolve'||partner)&&(key!=='settlement'||debts.length>0)).map(([key,label])=><option value={key} key={key}>{label}</option>)}
-    </select></label>
-    <label>Recipient<select required value={to} onChange={e=>{setRecipient(e.target.value);setSwap('')}}>
+    <label>{banking?'Bank Manager':'1. Choose player'}<select required value={to} onChange={e=>{setRecipient(e.target.value);setSwap('')}}>
       {!targets.length&&<option value="">No eligible player</option>}
       {targets.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}
     </select></label>
-    <div className="agreement-sides"><span><ProfileAvatar profile={self}/> I GIVE</span><span><ProfileAvatar profile={g.players.find(p=>p.id===to)}/> I RECEIVE</span></div>
+    {!banking&&<>
+      <label>2. Agreement type<select value={kind} onChange={e=>{setKind(e.target.value as ProposalKind);setAmount(0);setProperty(initialDeed??'');setSwap('');setDiscount(0)}}>
+        {Object.entries(proposalLabels).filter(([key])=>key!=='bankLoan'&&(key!=='adjustment'||g.config.banker===self.id)&&(key!=='dissolve'||partner)&&(key!=='settlement'||debts.length>0)).map(([key,label])=><option value={key} key={key}>{label}</option>)}
+      </select></label>
+      <div className="agreement-sides"><span><ProfileAvatar profile={self}/> I GIVE</span><span><ProfileAvatar profile={g.players.find(p=>p.id===to)}/> I RECEIVE</span></div>
+    </>}
     {kind==='exchange'&&<div className="agreement-sides">
       <DeedPicker g={g} title="Deed I give" options={yours} value={property} onChange={setProperty} required/>
       <DeedPicker g={g} title="Deed I receive" options={theirs} value={swap} onChange={setSwap} required/>
@@ -205,7 +212,7 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
     {kind==='bankLoan'&&<>
       <label>Repayment plan<select value={preset} onChange={e=>setPreset(e.target.value as typeof preset)}><option value="fast">Fast · 3 payments · 10% fee</option><option value="flexible">Flexible · 6 payments · 20% fee</option></select></label>
       <fieldset><legend>Mortgage collateral</legend>{yours.map(s=><label className="check-field" key={s.id}><input type="checkbox" checked={collateral.includes(s.id)} onChange={e=>setCollateral(ids=>e.target.checked?[...ids,s.id]:ids.filter(id=>id!==s.id))}/>{name(s,g.config.theme)} · {money(collateralValue(s))}</label>)}</fieldset>
-      <small>Collateral limit {money(mortgage)} · {money(total)} total · up to {money(Math.ceil(total/quote.installments))} each</small>
+      <small>Collateral limit {money(mortgage)} · {quote.fee}% fixed fee · {money(total)} total · up to {money(Math.ceil(total/quote.installments))} per GO</small>
     </>}
     {kind==='coalition'&&<label>Cash split<select value={split} onChange={e=>setSplit(Number(e.target.value) as typeof split)}>{coalitionSplits.map(r=><option value={r} key={r}>{r} / {100-r}</option>)}</select></label>}
     {concession&&<>
@@ -217,25 +224,43 @@ function ProposalForm({g,self,act,counter,initialDeed}:{counter?:Agreement;initi
       </>}
     </>}
     <label>{kind==='adjustment'?'Required explanation':'Notes (descriptive only)'}<textarea maxLength={320} value={note} required={kind==='adjustment'} onChange={e=>setNote(e.target.value)}/></label>
-    <section className="contract-preview"><h4>Contract preview</h4>{preview&&summary(g,{id:'preview',from:self.id,to,terms:preview,note,signatures:[],status:'pending'}).map(row=><p key={row}>{row}</p>)}<small>Both players must sign this exact revision.</small></section>
-    <button className="primary" disabled={!preview}>{counter?'Sign and send counteroffer':'Sign and send'}</button>
+    <section className="contract-preview"><h4>Preview · Draft</h4>{preview&&summary(g,{id:'preview',from:self.id,to,terms:preview,note,signatures:[],status:'pending'}).map(row=><p key={row}>{row}</p>)}<small>{banking?'Active after the Bank Manager approves. Funds come from the bank.':'Active after both players sign this exact revision.'}</small></section>
+    <button className="primary" disabled={!preview}>{banking?'Request Bank Manager approval':counter?'Sign and send counteroffer':'Sign and send'}</button>
   </form>;
 }
 
 export function LoanPanel({g,self,act}:Props){
+  const [apply,setApply]=useState(false);
   const e=g.economy,coalition=groupOf(g,self.id);
   const debts=e?.debts.filter(d=>d.from===self.id)??[];
   const loans=e?.loans.filter(l=>l.borrower===self.id&&l.remaining>0)??[];
   const titles=board(g.config.size);
-  return <section className="loans">
+  const banker=g.players.find(player=>player.id===g.config.banker&&!player.bankrupt);
+  const bankOffers=e?.agreements.filter(a=>a.terms.kind==='bankLoan'&&a.status==='pending'&&(a.from===self.id||a.to===self.id))??[];
+  const mortgageIssue=g.status!=='playing'?'Bank loans open when the match starts.':g.pending?.type==='auction'?'Finish the active auction first.':
+    !banker?'There is no active Bank Manager.':banker.id===self.id?'Bank Managers cannot approve their own bank loans.':
+    !titles.some(s=>s.price&&g.ownership[s.id]===self.id&&!pledged(g,s.id))?'Own an unpledged deed to mortgage it.':'';
+  return <section className="loans" id="bank-panel" tabIndex={-1}>
+    <h3>Banking</h3>
+    <p>Bank Manager · {banker?.name??'Unavailable'}</p>
+    <button onClick={()=>setApply(open=>!open)}>{apply?'Close bank application':'Mortgage property / Apply for bank loan'}</button>
+    {apply&&(mortgageIssue?<p role="status">{mortgageIssue}</p>:<ProposalForm g={g} self={self} act={act} banking/>)}
+    {bankOffers.map(offer=><article key={offer.id}>
+      <b>{offer.to===self.id?'Bank Manager Approval Required':'Waiting for Bank Manager approval'}</b>
+      {summary(g,offer).map(row=><p key={row}>{row}</p>)}
+      <p>Approval uses bank funds and leaves the approving player’s personal balance unchanged.</p>
+      {offer.to===self.id&&<button className="primary" onClick={()=>act({type:'respond',data:{id:offer.id,accept:true}})}>Approve from bank funds</button>}
+      <button onClick={()=>act({type:'respond',data:{id:offer.id,accept:false}})}>{offer.to===self.id?'Decline bank loan':'Withdraw application'}</button>
+    </article>)}
     {coalition&&<p>Coalition cash pool · {coalition.members.map(id=>g.players.find(p=>p.id===id)?.name).join(' & ')}</p>}
     {debts.length>0&&<div className="recovery"><b>Financial recovery</b>{debts.map(d=><p key={d.id}>{d.reason} · {money(d.amount)}</p>)}<p>Sell a deed or arrange funding in Agreements. Overdraft limit {money(g.config.debtLimit)}.</p><button onClick={()=>act({type:'settleDebt'})}>Settle next payment</button></div>}
-    {loans.length>0&&<h3>Your loans</h3>}
+    {loans.length>0&&<h3>Active loans &amp; collateral</h3>}
     {loans.map(l=><article key={l.id}>
       <b>{l.lender?g.players.find(p=>p.id===l.lender)?.name:'Bank'} · {money(l.remaining)} outstanding</b>
       <p>Next {money(Math.min(l.emi,l.remaining))} · {l.installments} installments left</p>
       {l.collateral.length>0&&<p>Collateral · {l.collateral.map(id=>name(titles.find(s=>s.id===id)!,g.config.theme)).join(', ')}</p>}
-      <button disabled={balance(g,self)<l.remaining} onClick={()=>act({type:'repay',data:{id:l.id}})}>Repay early</button>
+      {balance(g,self)<l.remaining&&<p>Early repayment requires {money(l.remaining)} in available cash.</p>}
+      <button disabled={balance(g,self)<l.remaining} onClick={()=>act({type:'repay',data:{id:l.id}})}>{l.lender?'Repay player early':'Unmortgage · repay in full'}</button>
     </article>)}
   </section>;
 }
@@ -249,7 +274,7 @@ export function MarketPanel({g,self,act,initialDeed}:{initialDeed?:string}&Props
   const pending=Boolean(g.pending||e?.debts.length||e?.agreements.some(a=>a.status==='pending'));
   const deed=titles.find(s=>s.id===ownDeed)??titles[0];
   const player=(id:string)=>g.players.find(p=>p.id===id);
-  const contracts=(e?.agreements??[]).filter(a=>a.from===self.id||a.to===self.id).reverse();
+  const contracts=(e?.agreements??[]).filter(a=>a.terms.kind!=='bankLoan'&&(a.from===self.id||a.to===self.id)).reverse();
   const [counterId,setCounterId]=useState('');
   const [agreementFilter,setAgreementFilter]=useState('All agreements');
   const counter=contracts.find(a=>a.id===counterId&&a.status==='pending'&&a.to===self.id);
@@ -270,6 +295,15 @@ export function MarketPanel({g,self,act,initialDeed}:{initialDeed?:string}&Props
     }
   });
   return <div className="market-panel">
+    <section id="negotiation-progress" tabIndex={-1}>
+      <h3>Negotiation laps</h3>
+      {!negotiation&&<p>The builder opens when every active player has walked a full lap and crossed GO. The last landing must resolve first.</p>}
+      {active.map(player=>{
+        const complete=e?.lapComplete?.includes(player.id);
+        const walked=e?.lapSteps?.[player.id]??0;
+        return <p key={player.id}>{player.name} · {complete?'Complete':walked>=g.config.size?'Waiting to cross GO':walked+' / '+g.config.size+' spaces'}</p>;
+      })}
+    </section>
     {negotiation&&<section>
       <h3>Negotiation · round {e?.round}</h3>
       {active.map(p=><p key={p.id}>{p.name} · {e?.ready.includes(p.id)?'Ready':'Negotiating'}</p>)}
@@ -292,9 +326,11 @@ export function MarketPanel({g,self,act,initialDeed}:{initialDeed?:string}&Props
       </select>}
       {filtered.map(a=>{
         const state=contractState(g,a),loan=e?.loans.find(record=>record.id===a.id);
+        const status=a.status==='pending'&&a.from===self.id?'Proposal sent · Awaiting signature':
+          a.status==='pending'&&(a.revision??1)>1?'Counteroffer received':state;
         return <article className={'contract '+(state==='Active'?'executed':a.status==='pending'?'pending':'')} key={a.id}>
         <details open={a.status==='pending'||undefined}>
-          <summary><b>{deedExchange(a.terms)?'Deed exchange':labels[a.terms.kind]} · {state} · Rev {a.revision??1}</b><small>{player(a.from===self.id?a.to:a.from)?.name}</small></summary>
+          <summary><b>{deedExchange(a.terms)?'Deed exchange':labels[a.terms.kind]} · {status} · Rev {a.revision??1}</b><small>{player(a.from===self.id?a.to:a.from)?.name}</small></summary>
           <div className="signers">{[a.from,a.to].map(id=><span key={id}><ProfileAvatar profile={player(id)}/> {player(id)?.name} {a.signatures.includes(id)?'✓':''}</span>)}</div>
           {summary(g,a).map(row=><p key={row}>{row}</p>)}
           {loan&&<p>{money(loan.remaining)} outstanding · {loan.installments} installments remaining</p>}

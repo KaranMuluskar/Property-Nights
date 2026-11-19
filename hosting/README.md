@@ -1,6 +1,8 @@
 # Property Nights hosting
 
-Open **Property Nights.exe** or the desktop shortcut. Choose a map, capacity, funds and negotiation interval. **Host & Play** opens the invitation in your browser. **Host Only** leaves all seats free and lets you start the match from the launcher when everyone is ready. Enter a previous room code to resume a match you hosted. **Stop Hosting** closes the temporary invite and preserves the local database.
+Open **Property Nights.exe** or the desktop shortcut. Choose a map, capacity, starting funds, taxes, debt limit, and match ending. The launcher remembers these choices. **Host & Play** opens the invitation in your browser. **Host Only** leaves all seats free and lets you start the match from the launcher when everyone is ready. Enter a previous room code to resume a match you hosted. **Stop Hosting** closes the temporary invite and preserves the local database.
+
+Each guest reviews their Google-linked player profile and chooses **Continue to Lobby** before taking a seat. A player reconnecting to a saved match can resume directly. Negotiations open once every active player completes a physical lap and crosses GO. Bank auctions can open once more than half the eligible voters approve.
 
 ## One-time Firebase setup
 

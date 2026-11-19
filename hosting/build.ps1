@@ -8,7 +8,12 @@ if (!(Test-Path -LiteralPath $compiler)) {
 $bin = Join-Path $PSScriptRoot 'bin'
 New-Item -Path $bin -ItemType Directory -Force | Out-Null
 $runtime = (Get-Command node.exe -ErrorAction Stop).Source
-Copy-Item -LiteralPath $runtime -Destination (Join-Path $bin 'node.exe') -Force
+$bundled = Join-Path $bin 'node.exe'
+$alreadyBundled = (Test-Path -LiteralPath $bundled) -and
+    (Get-FileHash -LiteralPath $runtime).Hash -eq (Get-FileHash -LiteralPath $bundled).Hash
+if (!$alreadyBundled) {
+    Copy-Item -LiteralPath $runtime -Destination $bundled -Force
+}
 & $compiler /nologo /target:winexe /codepage:65001 "/out:$output" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll (Join-Path $PSScriptRoot 'Launcher.cs')
 if ($LASTEXITCODE -ne 0) { throw 'The Property Nights launcher did not compile.' }
 $desktop = [Environment]::GetFolderPath('DesktopDirectory')

@@ -5,6 +5,7 @@ import {paintEventIcon} from './eventArtwork.js';
 import {locationSvg} from './locationArt.js';
 
 import {CORNER_SIZE,tileLayout,tokenLayout} from './boardLayout.js';
+import {TokenGlyph,tokenName} from './TokenGlyph.js';
 
 const SIZE=1200, EDGE=62, SPAN=SIZE-EDGE*2;
 const pixel=(n:number)=>SIZE/2+n*SPAN;
@@ -39,14 +40,6 @@ function draw(g:Game,canvas:HTMLCanvasElement){const ctx=canvas.getContext('2d')
     else{c.font=`bold ${Math.max(17,w*.32)}px Georgia`;c.fillText(s.kind==='go'?'➜':s.kind==='free'?'Ⓟ':s.kind==='gotojail'?'⚑':s.kind==='rail'?'▰':s.kind==='utility'?'⚡':'$',0,h*.22);}
     if(s.price||s.kind==='incomeTax'||s.kind==='superTax'){c.font=`bold ${Math.max(8,w*.13)}px Georgia`;c.fillText(money(s.price||((s.kind==='incomeTax')?g.config.incomeTax:g.config.superTax)),0,h*.43);}
     const owner=g.players.find(p=>p.id===g.ownership[s.id]);if(owner){c.fillStyle=owner.color;c.fillRect(-w/2+3,h/2-8,w-6,5);}c.restore();});
-  const slots=new Map<string,number>();
-  for(const p of g.players.filter(p=>!p.bankrupt)){
-    const key=p.position+':'+Boolean(p.jail),slot=slots.get(key)??0;
-    slots.set(key,slot+1);
-    const {x,z}=tokenLayout(p.position,g.config.size,Boolean(p.jail),slot);
-    c.beginPath();c.arc(pixel(x),pixel(z),6,0,Math.PI*2);
-    c.fillStyle=p.color;c.fill();c.strokeStyle='#fff4d6';c.lineWidth=2;c.stroke();
-  }
 }
 const artCache=new Map<string,HTMLImageElement>(),pending=new Set<string>();
 export default function LowBoard({g,onSelect,onMove}:{g:Game;onSelect:(i:number)=>void;onMove?:()=>void}){
@@ -54,17 +47,33 @@ export default function LowBoard({g,onSelect,onMove}:{g:Game;onSelect:(i:number)
   const change=(delta:number)=>setZoom(v=>Math.max(1,Math.min(3,Math.round((v+delta)*100)/100)));
   useEffect(()=>{if(ref.current)draw(g,ref.current)},[g]);
   useEffect(()=>{const el=viewport.current;if(!el)return;const measure=()=>setSide(Math.max(1,Math.floor(Math.min(el.clientWidth,el.clientHeight-40))));measure();const observer=new ResizeObserver(measure);observer.observe(el);return()=>observer.disconnect()},[]);
+  const [tokenInfo,setTokenInfo]=useState('');
+  const players=g.players.filter(p=>!p.bankrupt);
   const active=g.phase==='move'?g.players[g.turn]:undefined;
-  const activeSlot=active?g.players.filter(p=>!p.bankrupt&&p.position===active.position&&Boolean(p.jail)===Boolean(active.jail)).indexOf(active):0;
-  const marker=active?tokenLayout(active.position,g.config.size,Boolean(active.jail),activeSlot):undefined;
-  const markerPosition=marker?{left:`${pixel(marker.x)/SIZE*100}%`,top:`${pixel(marker.z)/SIZE*100}%`}:undefined;
   return <div ref={viewport} className="low-viewport">
     <div className="low-zoom" aria-label="Board zoom controls"><button aria-label="Zoom out" disabled={zoom<=1} onClick={()=>change(-.35)}>−</button><span>{Math.round(zoom*100)}%</span><button aria-label="Zoom in" disabled={zoom>=3} onClick={()=>change(.35)}>+</button><button aria-label="Reset zoom" onClick={()=>{setZoom(1);setOffset({x:0,y:0})}}>⌖</button></div>
     <div className="low-stage" style={{width:side,height:side,transform:`translate(${offset.x}px,${offset.y}px) scale(${zoom})`}} onWheel={e=>{e.preventDefault();change(e.deltaY<0?.2:-.2)}} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,ox:offset.x,oy:offset.y,moved:false};if(e.target===e.currentTarget||e.target===ref.current)e.currentTarget.setPointerCapture(e.pointerId)}} onPointerMove={e=>{const d=drag.current;if(!d||zoom<=1)return;const dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(dx,dy)>5)d.moved=true;if(d.moved)setOffset({x:d.ox+dx,y:d.oy+dy})}} onPointerUp={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}}>
       <canvas ref={ref} width={SIZE} height={SIZE} className="low-board" aria-hidden="true"/>
       {board(g.config.size).map((s,i)=>{const {x,z,width,depth,angle}=tileLayout(i,g.config.size,s.kind);const sideways=Math.abs(Math.sin(angle))>.5;return <button type="button" key={s.id} className="low-hit" style={{left:`${pixel(x)/SIZE*100}%`,top:`${pixel(z)/SIZE*100}%`,width:`${(sideways?depth:width)*SPAN/SIZE*100}%`,height:`${(sideways?width:depth)*SPAN/SIZE*100}%`}} aria-label={`Inspect ${name(s,g.config.theme)}`} onClick={()=>{if(drag.current?.moved){drag.current=null;return}drag.current=null;onSelect(i)}}/>})}
-      {markerPosition&&(onMove?<button type="button" className="low-move-ring" style={markerPosition} aria-label="Move highlighted token" onClick={()=>{if(!drag.current?.moved)onMove();drag.current=null}}/>:
-        <span className="low-move-ring" style={markerPosition} aria-hidden="true"/>)}
+      {players.map(player=>{
+        const group=players.filter(other=>other.position===player.position&&Boolean(other.jail)===Boolean(player.jail));
+        const slot=group.indexOf(player),{x,z}=tokenLayout(player.position,g.config.size,Boolean(player.jail),slot);
+        const spread=group.length>1?(slot%3-1)*9:0;
+        const label=player.name+' · '+tokenName(player.token)+' · '+name(board(g.config.size)[player.position],g.config.theme);
+        const highlighted=player.id===active?.id,selected=player.id===tokenInfo;
+        return <button key={player.id} type="button"
+          className={['low-token',highlighted?'can-move':'',group.length>3?'crowded':'',selected?'token-picked':''].filter(Boolean).join(' ')}
+          style={{left:`calc(${pixel(x)/SIZE*100}% + ${spread}px)`,top:`${pixel(z)/SIZE*100}%`,color:player.color}}
+          title={label} aria-label={highlighted&&onMove?'Move highlighted token · '+label:label}
+          onClick={()=>{
+            const dragged=drag.current?.moved;drag.current=null;
+            if(dragged)return;
+            if(highlighted&&onMove){onMove();setTokenInfo('')}else setTokenInfo(current=>current===player.id?'':player.id);
+          }}>
+          <TokenGlyph type={player.token}/>
+          {selected&&<span className="board-token-name">{player.name}</span>}
+        </button>;
+      })}
     </div>
   </div>;
 }
