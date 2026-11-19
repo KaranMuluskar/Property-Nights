@@ -1,6 +1,6 @@
 import {useFrame} from '@react-three/fiber';
 import {useRef} from 'react';
-import type {Group} from 'three';
+import {Shape,type Group} from 'three';
 
 type Point=[number,number,number];
 function Body({at,size,color}:{at:Point;size:Point;color:string}){
@@ -13,6 +13,37 @@ function Disc({at,radius,height,color,rotation,top=radius}:{at:Point;radius:numb
 
 export function TokenModel({type,color}:{type:string;color:string}){
   switch(type){
+    case 'rocket':
+      return <>
+        <Disc at={[0,.23,0]} radius={.089} height={.25} color="#e5ded1"/>
+        <mesh position={[0,.383,0]}><coneGeometry args={[.09,.14,20]}/><meshStandardMaterial color={color} metalness={.28}/></mesh>
+        <Disc at={[0,.099,0]} radius={.063} top={.083} height={.059} color="#444b50"/>
+        <Disc at={[0,.247,.085]} radius={.041} height={.016} color="#445a66" rotation={[Math.PI/2,0,0]}/>
+        {[0,Math.PI*2/3,Math.PI*4/3].map(angle=><group key={angle} rotation={[0,angle,0]}>
+          <mesh position={[0,.123,.087]} rotation={[0,Math.PI/2,0]}><boxGeometry args={[.13,.12,.029]}/><meshStandardMaterial color={color}/></mesh>
+        </group>)}
+      </>;
+    case 'knight':
+      return <>
+        <Disc at={[0,.074,0]} radius={.145} height={.047} color="#d9be87"/>
+        <Silhouette color={color} points={[[.11,.10],[-.104,.10],[-.084,.17],[-.053,.23],[-.139,.245],[-.12,.309],[-.045,.359],[-.042,.414],[.003,.377],[.043,.397],[.086,.34],[.097,.26]]}/>
+        <Body at={[-.046,.317,.056]} size={[.03,.014,.012]} color="#252629"/>
+      </>;
+    case 'robot':
+      return <>
+        <Body at={[0,.239,0]} size={[.16,.15,.129]} color={color}/>
+        <Body at={[0,.356,0]} size={[.183,.104,.146]} color="#d7d5cb"/>
+        <Body at={[0,.36,.074]} size={[.136,.042,.009]} color="#244747"/>
+        <Disc at={[.048,.43,0]} radius={.012} height={.062} color="#615650"/>
+        {[-.13,.13].map(x=><Body key={x} at={[x,.231,0]} size={[.051,.135,.064]} color="#c5ac80"/>)}
+        {[-.053,.053].map(x=><Body key={x} at={[x,.102,.014]} size={[.065,.106,.112]} color={color}/>)}
+      </>;
+    case 'sneaker':
+      return <>
+        <Silhouette color="#f2e8d2" depth={.16} points={[[.19,.065],[-.19,.065],[-.192,.111],[-.128,.13],[.151,.126],[.191,.11]]}/>
+        <Silhouette color={color} depth={.145} points={[[.176,.113],[-.18,.113],[-.164,.222],[-.089,.217],[-.073,.187],[-.014,.188],[.04,.145],[.135,.14],[.176,.128]]}/>
+        {[-.079,-.041,-.003].map((x,i)=><Body key={x} at={[x,.203-i*.012,0]} size={[.012,.008,.141]} color="#efe3d5"/>)}
+      </>;
     case 'car':
       return <>
         <Body at={[0,.11,0]} size={[.19,.078,.43]} color={color}/>
@@ -68,6 +99,16 @@ export function TokenModel({type,color}:{type:string;color:string}){
         })}
       </>;
   }
+}
+
+function Silhouette({points,color,depth=.09}:{points:number[][];color:string;depth?:number}){
+  const shape=new Shape();
+  points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));
+  shape.closePath();
+  return <mesh position={[0,0,-depth/2]}>
+    <extrudeGeometry args={[shape,{depth,bevelEnabled:true,bevelSegments:2,bevelSize:.007,bevelThickness:.007}]}/>
+    <meshStandardMaterial color={color} roughness={.39}/>
+  </mesh>;
 }
 
 export function MoveRing(){

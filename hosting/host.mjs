@@ -1,0 +1,153 @@
+import {spawn} from 'node:child_process';
+import {createHash,createPrivateKey,createPublicKey,randomBytes} from 'node:crypto';
+import {existsSync} from 'node:fs';
+import {createServer} from 'node:net';
+import {mkdir,rename,rm,writeFile} from 'node:fs/promises';
+import {createInterface} from 'node:readline';
+import {resolve} from 'node:path';
+
+const message=(value)=>process.stdout.write(JSON.stringify(value)+'\n');
+const root=process.cwd();
+if(existsSync('.env'))process.loadEnvFile('.env');
+const hostKey=randomBytes(32).toString('hex');
+let port,local;
+let tunnel,server,room,publicOrigin,monitor;
+let stopping=false,working=false;
+
+async function request(url,options={}){
+  return fetch(url,{signal:AbortSignal.timeout(7000),...options});
+}
+async function cloudflared(){
+  const folder=resolve(root,'hosting','bin');
+  const bin=resolve(folder,'cloudflared.exe');
+  if(existsSync(bin))return bin;
+  await mkdir(folder,{recursive:true});
+  const response=await request('https://api.github.com/repos/cloudflare/cloudflared/releases/latest',{
+    headers:{'User-Agent':'Property-Nights-Launcher'}
+  });
+  if(!response.ok)throw Error('Cloudflare release data is unavailable');
+  const release=await response.json();
+  const cpu=process.arch==='arm64'?'arm64':'amd64';
+  const asset=release.assets?.find(a=>a.name==='cloudflared-windows-'+cpu+'.exe');
+  if(!asset||!/^sha256:[a-f0-9]{64}$/.test(asset.digest??''))throw Error('The official Cloudflare download checksum is unavailable');
+  const download=await request(asset.browser_download_url,{signal:AbortSignal.timeout(90000)});
+  if(!download.ok)throw Error('Could not download Cloudflare Tunnel');
+  const bytes=Buffer.from(await download.arrayBuffer());
+  if('sha256:'+createHash('sha256').update(bytes).digest('hex')!==asset.digest)throw Error('Cloudflare Tunnel download failed integrity verification');
+  const staging=bin+'.'+process.pid+'.tmp';
+  try{await writeFile(staging,bytes,{flag:'wx'});await rename(staging,bin);}
+  finally{await rm(staging,{force:true});}
+  return bin;
+}
+async function brokerReady(){
+  const project=process.env.FIREBASE_PROJECT_ID,key=process.env.PN_BRIDGE_PRIVATE_KEY;
+  if(!project||!/^[a-z][a-z0-9-]{4,29}$/.test(project)||!key)throw Error('Set up and deploy the fixed Firebase sign-in page first. See hosting/README.md.');
+  const response=await request('https://'+project+'.web.app/config.json');
+  if(!response.ok)throw Error('Firebase sign-in page is not deployed');
+  const config=await response.json();
+  const localKey=createPublicKey(createPrivateKey({key:Buffer.from(key,'base64'),type:'pkcs8',format:'der'})).export({format:'jwk'});
+  if(config.firebase?.projectId!==project||config.firebase?.authDomain!==project+'.web.app'||
+    config.bridgePublicKey?.x!==localKey.x||config.bridgePublicKey?.y!==localKey.y)throw Error('The hosted Firebase sign-in configuration does not match this laptop');
+}
+function spawnTunnel(bin){
+  return new Promise((resolve,reject)=>{
+    const child=spawn(bin,['tunnel','--url',local,'--protocol','http2'],{windowsHide:true,stdio:['ignore','pipe','pipe']});
+    tunnel=child;
+    const timer=setTimeout(()=>reject(Error('Timed out waiting for a Quick Tunnel URL')),40000);
+    const fail=()=>{clearTimeout(timer);reject(Error('Cloudflare Tunnel stopped before producing an invite'))};
+    const inspect=line=>{
+      const url=line.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com\b/)?.[0];
+      if(url){clearTimeout(timer);resolve(url);}
+    };
+    for(const stream of [child.stdout,child.stderr])createInterface({input:stream}).on('line',inspect);
+    child.once('error',fail);
+    child.once('exit',()=>{
+      fail();
+      if(!stopping&&room){message({error:'Cloudflare Tunnel disconnected. Restart hosting to create a new link.'});stop();}
+    });
+  });
+}
+async function control(suffix,body){
+  const r=await request(local+'/api/host-control/'+suffix,{
+    method:body?'POST':'GET',headers:{'X-Host-Control':hostKey,'Content-Type':'application/json'},
+    body:body?JSON.stringify(body):undefined
+  });
+  const result=await r.json().catch(()=>null);
+  if(!r.ok)throw Error(result?.error??'The game server did not accept the host command');
+  return result;
+}
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function freePort(){
+  return new Promise((resolve,reject)=>{
+    const probe=createServer().once('error',reject).listen(0,'127.0.0.1',()=>{
+      const port=probe.address().port;
+      probe.close(error=>error?reject(error):resolve(port));
+    });
+  });
+}
+async function launch(settings){
+  if(working||room)return;
+  working=true;
+  stopping=false;
+  try{
+    if(!existsSync('dist/index.html'))throw Error('The game build is missing. Build Property Nights before hosting.');
+    port=await freePort();
+    local='http://127.0.0.1:'+port;
+    message({status:'Checking the Firebase sign-in page'});
+    await brokerReady();
+    message({status:'Starting Cloudflare Quick Tunnel'});
+    publicOrigin=await spawnTunnel(await cloudflared());
+    server=spawn(process.execPath,['--import','tsx','server/index.ts'],{
+      cwd:root,windowsHide:true,stdio:['ignore','ignore','ignore'],
+      env:{...process.env,BASE_URL:publicOrigin,PORT:String(port),DEV_AUTH:'false',PN_HOST_CONTROL:hostKey}
+    });
+    let owners;
+    for(let i=0;i<25&&!owners;i++){
+      if(server.exitCode!==null)throw Error('The local game server exited');
+      owners=await control('owners').catch(()=>null);
+      if(!owners)await pause(260);
+    }
+    if(!owners?.length)throw Error('Sign in locally once with your Google account before hosting');
+    const owner=owners.find(p=>p.id===settings.owner)||owners.find(p=>p.id===process.env.PN_HOST_ACCOUNT);
+    if(!owner&&owners.length!==1){message({owners});throw Error('Choose your Google profile and press Host again');}
+    let available=false;
+    for(let i=0;i<14&&!available;i++){
+      const r=await request(publicOrigin+'/api/auth/options').then(r=>r.ok?r.json():null).catch(()=>null);
+      available=Boolean(r?.google&&!r.local);
+      if(!available)await pause(450);
+    }
+    if(!available)throw Error('The public game endpoint could not be verified');
+    const game=await control('open',{...settings,owner:(owner??owners[0]).id});
+    room=game.id;
+    const invite=publicOrigin+'/?game='+room;
+    message({status:'Hosting · '+game.config.theme+' · '+game.config.maxPlayers+' seats',invite,room,play:!settings.hostOnly});
+    monitor=setInterval(async()=>{
+      const active=room;
+      if(!active)return;
+      try{
+        const game=await control(active);
+        if(room===active)message({players:game.players.map(p=>p.name+(p.connected?' · online':' · offline')+(p.ready?' · ready':'')),lobby:game.status==='lobby',playing:game.status==='playing'});
+      }catch{}
+    },2500);
+  }catch(error){await stop();message({error:error.message});}
+  finally{working=false;}
+}
+async function stop(){
+  stopping=true;clearInterval(monitor);room=undefined;
+  const children=[tunnel,server].filter(Boolean);
+  for(const child of children){if(child.exitCode===null)child.kill();}
+  tunnel=undefined;server=undefined;
+  message({status:'Hosting stopped',clear:true});
+}
+const stdin=createInterface({input:process.stdin});
+stdin.on('line',async line=>{
+  try{
+    const command=JSON.parse(line);
+    if(command.action==='host')await launch(command.settings);
+    if(command.action==='start'&&room)await control(room+'/start',{});
+    if(command.action==='finish'&&room)await control(room+'/finish',{});
+    if(command.action==='stop'&&!working)await stop();
+  }catch(error){message({error:error.message});}
+});
+stdin.on('close',async()=>{await stop();process.exit();});
+message({status:'Ready to host'});

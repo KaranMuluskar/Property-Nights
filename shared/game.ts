@@ -1,20 +1,21 @@
+import type {Preferences} from './profileOptions.js';
 import {eventCards,type EventDeck} from './eventCards.js';
 import {
   balance,bankValue,changeCash,charge,collectInstallments,deed,discountRent,earlyRepay,economy,
-  executeAgreement,groupOf,lookupPlayer,normalizeTerms,pledged,recordPurchase,sameUnit,sellToBank,settleDebt,
-  type Agreement,type Economy
+  creditPropertyIncome,endPropertyShares,executeAgreement,groupOf,lookupPlayer,mortgaged,normalizeTerms,pledged,recordPurchase,sameUnit,sellToBank,settleDebt,
+  INITIATIONS_PER_SESSION,type Agreement,type Economy
 } from './economy.js';
 import {parseBid,type Auction,type AuctionVote} from './auction.js';
 import {board,money,name,type Size,type Theme,type Space} from './board.js';
-export type Profile={id:string;name:string;avatar:string;photo?:string;color:string;token:string;games:number;wins:number};
+export type Profile={preferences?:Preferences;id:string;name:string;avatar:string;photo?:string;color:string;token:string;games:number;wins:number};
 export type Player={id:string;name:string;avatar:string;photo?:string;color:string;token:string;cash:number;position:number;jail:number;freeCard:number;bankrupt:boolean;ready:boolean;connected:boolean};
 export type Config={size:Size;theme:Theme;startingBalance:number;goReward:number;incomeTax:number;superTax:number;negotiationInterval:number;auctionApproval:number;debtLimit:number;ending:'host'|'rounds'|'sellout';finalRound:number;banker:string;maxPlayers:number};
 export type Pending={type:'purchase';space:number}|AuctionVote|Auction|null;
-export type Game={id:string;host:string;status:'lobby'|'playing'|'finished';config:Config;players:Player[];turn:number;phase:'roll'|'move'|'resolve'|'end'|'negotiation';economy?:Economy;winnerMembers?:string[];pending:Pending;lastRoll:[number,number]|null;doubles:number;extraRoll:boolean;ownership:Record<string,string>;buildings:Record<string,number>;history:string[];deck:number;eventDecks?:Record<EventDeck,number>;winner:string|null;version:number};
+export type Game={id:string;host:string;status:'lobby'|'playing'|'finished';config:Config;players:Player[];turn:number;phase:'roll'|'move'|'resolve'|'end'|'negotiation';economy?:Economy;winnerMembers?:string[];pending:Pending;lastRoll:[number,number]|null;doubles:number;extraRoll:boolean;ownership:Record<string,string>;buildings:Record<string,number>;history:string[];historySequence?:number;deck:number;eventDecks?:Record<EventDeck,number>;winner:string|null;version:number};
 export const defaultConfig:Config={size:40,theme:'thane',startingBalance:12000000,goReward:2000000,incomeTax:2000000,superTax:1000000,negotiationInterval:3,auctionApproval:75,debtLimit:2_000_000,ending:'host',finalRound:12,banker:'',maxPlayers:10};
 export function createGame(id:string,host:Profile):Game{return {id,host:host.id,status:'lobby',config:{...defaultConfig,banker:host.id},players:[fromProfile(host)],turn:0,phase:'roll',pending:null,lastRoll:null,doubles:0,extraRoll:false,ownership:{},buildings:{},history:[],deck:0,winner:null,version:0};}
 export function fromProfile(p:Profile):Player{return{id:p.id,name:p.name,avatar:p.avatar,color:p.color,token:p.token,cash:0,position:0,jail:0,freeCard:0,bankrupt:false,ready:false,connected:false};}
-const note=(g:Game,s:string)=>{g.history.unshift(s);g.history=g.history.slice(0,80);};
+const note=(g:Game,s:string)=>{g.history.unshift(s);g.history=g.history.slice(0,80);g.historySequence=(g.historySequence??0)+1;};
 const active=(g:Game)=>g.players[g.turn];
 const spaces=(g:Game)=>board(g.config.size);
 export const asset=(s:Space)=>['property','rail','utility'].includes(s.kind);
@@ -117,7 +118,10 @@ function drawEventCard(g:Game,p:Player,deck:EventDeck){
   }
 }
 
-function land(g:Game,p:Player,dice:number,depth=0){if(depth>3)return;const s=spaces(g)[p.position];if(asset(s)){const owner=g.ownership[s.id];if(!owner){if(balance(g,p)<s.price!||economy(g).resale.includes(s.id)){offerAuctionVote(g,p.position,p.id);return;}g.pending={type:'purchase',space:p.position};g.phase='resolve';note(g,`${p.name} may buy ${s.names[g.config.theme==='london'?0:1]}.`);}else if(owner!==p.id){const receiver=g.players.find(x=>x.id===owner)!;pay(g,p,receiver,pledged(g,s.id)?0:discountRent(g,rent(g,s,dice),p.id,owner,s.id),name(s,g.config.theme));}}else if(s.kind==='jail'){note(g,`${p.name} is just visiting jail.`);}else if(s.kind==='gotojail'){sendToJail(g,p);note(g,`${p.name} went to jail.`);}else if(s.kind==='incomeTax'||s.kind==='superTax'){pay(g,p,null,s.kind==='incomeTax'?g.config.incomeTax:g.config.superTax,name(s,g.config.theme));}else if(s.kind==='event'){drawEventCard(g,p,s.event==='community'?'community':'chance');}}
+function land(g:Game,p:Player,dice:number,depth=0){if(depth>3)return;const s=spaces(g)[p.position];if(asset(s)){const owner=g.ownership[s.id];if(!owner){if(balance(g,p)<s.price!||economy(g).resale.includes(s.id)){offerAuctionVote(g,p.position,p.id);return;}g.pending={type:'purchase',space:p.position};g.phase='resolve';note(g,`${p.name} may buy ${s.names[g.config.theme==='london'?0:1]}.`);}else if(owner!==p.id){const receiver=g.players.find(x=>x.id===owner)!;const original=mortgaged(g,s.id)?0:rent(g,s,dice);
+  const final=discountRent(g,original,p.id,owner,s.id);
+  if(final<original&&!sameUnit(g,p.id,owner))note(g,`${name(s,g.config.theme)} · original rent ${money(original)} · discount ${money(original-final)} · due ${money(final)}.`);
+  charge(g,p,receiver,final,name(s,g.config.theme),text=>note(g,text),undefined,s.id);}}else if(s.kind==='jail'){note(g,`${p.name} is just visiting jail.`);}else if(s.kind==='gotojail'){sendToJail(g,p);note(g,`${p.name} went to jail.`);}else if(s.kind==='incomeTax'||s.kind==='superTax'){pay(g,p,null,s.kind==='incomeTax'?g.config.incomeTax:g.config.superTax,name(s,g.config.theme));}else if(s.kind==='event'){drawEventCard(g,p,s.event==='community'?'community':'chance');}}
 function next(g:Game){
   const e=economy(g),player=active(g);
   if(!e.roundTurns.includes(player.id))e.roundTurns.push(player.id);
@@ -128,7 +132,7 @@ function next(g:Game){
   e.round++;
   e.roundTurns=[];
   if(e.round%(g.config.negotiationInterval||3)===0){
-    g.phase='negotiation';e.ready=[];
+    g.phase='negotiation';e.ready=[];e.initiations={};
     note(g,`Negotiation opened after table round ${e.round}.`);
   }
 }
@@ -167,28 +171,45 @@ function finishIfNeeded(g:Game,manual=false){
   note(g,winners?`${winners} won by deeds, then cash and asset value.`:'Match ended without a winner.');
 }
 
-function beginAgreement(g:Game,p:Player,data:any){
-  const e=economy(g),to=lookupPlayer(g,String(data?.to??''));
+function beginAgreement(g:Game,p:Player,data:any,previous?:Agreement){
+  const e=economy(g),to=lookupPlayer(g,previous?.from??String(data?.to??''));
   if(p.id===to.id)throw Error('Choose another player');
   if(e.agreements.filter(a=>a.status==='pending').length>=40)throw Error('Resolve existing proposals first');
   const terms=normalizeTerms(g,p.id,to.id,data?.terms);
   const message=String(data?.note??'').trim().slice(0,320);
   if(terms.kind==='adjustment'&&!message)throw Error('Banker corrections require an explanation');
-  const agreement:Agreement={id:`agreement:${g.version}`,from:p.id,to:to.id,terms,note:message,signatures:[p.id],status:'pending'};
+  const id=`agreement:${g.version}`;
+  const agreement:Agreement={id,from:p.id,to:to.id,terms,note:message,signatures:[p.id],status:'pending',thread:previous?.thread??previous?.id??id,revision:(previous?.revision??(previous?1:0))+1};
+  if(!previous&&e.agreements.some(a=>a.status==='pending'&&a.from===p.id&&a.to===to.id&&a.note===message&&JSON.stringify(a.terms)===JSON.stringify(terms))){
+    throw Error('That offer is already pending');
+  }
+  // Verify current funds, title ownership and collateral before consuming an initiation.
+  executeAgreement(structuredClone(g),structuredClone(agreement));
+  if(previous)previous.status='superseded';
+  else if(g.phase==='negotiation'){
+    const used=e.initiations??={};
+    if((used[p.id]??0)>=INITIATIONS_PER_SESSION)throw Error('You have used all three initiations this session');
+    used[p.id]=(used[p.id]??0)+1;
+  }
   e.agreements.push(agreement);
   e.ready=[];
-  note(g,`${p.name} signed and sent a proposal to ${to.name}.`);
+  note(g,`${p.name} signed and sent a ${previous?'counteroffer':'proposal'} to ${to.name}.`);
 }
 function respondToAgreement(g:Game,p:Player,data:any){
   const e=economy(g),agreement=e.agreements.find(a=>a.id===data?.id&&a.status==='pending');
   if(!agreement||(agreement.to!==p.id&&agreement.from!==p.id))throw Error('Agreement unavailable');
+  if(data?.counter){
+    if(agreement.to!==p.id)throw Error('Only the recipient can counter this revision');
+    beginAgreement(g,p,data.counter,agreement);
+    return;
+  }
   if(data?.accept===false){
     agreement.status='declined';
     note(g,`${p.name} closed the proposal.`);
     return;
   }
   if(agreement.to!==p.id||data?.accept!==true)throw Error('Only the recipient may countersign');
-  executeAgreement(g,agreement);
+  executeAgreement(g,agreement,text=>note(g,text));
   agreement.signatures.push(p.id);
   e.ready=[];
   if(agreement.terms.kind==='adjustment'){
@@ -196,21 +217,33 @@ function respondToAgreement(g:Game,p:Player,data:any){
   }else note(g,`${p.name} signed the ${agreement.terms.kind} agreement.`);
 }
 export type Action={type:'ready'|'config'|'start'|'roll'|'move'|'buy'|'decline'|'voteAuction'|'bid'|'pass'|'build'|'end'|'useCard'|'finish'|'chat'|'continue'|'sellBank'|'auctionOwned'|'propose'|'respond'|'repay'|'settleDebt';data?:any};
+function startMatch(g:Game,actor:string){
+  if(g.host!==actor)throw Error('Host only');
+  if(g.status!=='lobby'||g.players.length<2||g.players.some(p=>!p.ready))throw Error('Need 2–10 ready players');
+  g.status='playing';
+  for(const p of g.players){p.cash=g.config.startingBalance;p.position=0;p.jail=0;}
+  note(g,'The match begins.');
+}
 export function act(source:Game,actor:string,a:Action,rollDice=()=>[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)] as [number,number]):Game{const g:Game=structuredClone(source);
  if(!g.economy){const initialized=economy(g);initialized.everBought=Object.keys(g.ownership);}
  const e=economy(g);
+ if(a.type==='start'){startMatch(g,actor);g.version++;return g;}
+ if(a.type==='finish'){
+   if(g.host!==actor)throw Error('Host only');
+   if(g.status!=='playing')throw Error('No active match');
+   finishIfNeeded(g,true);g.version++;return g;
+ }
  const p=g.players.find(x=>x.id===actor);if(!p)throw Error('Not in this lobby');const requireTurn=()=>{if(active(g).id!==actor)throw Error('Wait for your turn');};const requireHost=()=>{if(g.host!==actor)throw Error('Host only');};
  const indebted=()=>e.debts.some(d=>sameUnit(g,d.from,p.id));
  const requireMarket=()=>{if(p.bankrupt||(g.phase!=='negotiation'&&!e.debts.length))throw Error('Wait for negotiations or a recovery session');};
  const requireClear=()=>{if(indebted())throw Error('Resolve outstanding obligations first');};
  if(g.status!=='playing'&&!['ready','config','start','chat'].includes(a.type))throw Error('The match has finished');
- if(p.bankrupt&&a.type!=='chat'&&a.type!=='end'&&a.type!=='finish')throw Error('Bankrupt players cannot transact');
+ if(p.bankrupt&&a.type!=='chat'&&a.type!=='end')throw Error('Bankrupt players cannot transact');
  if(a.type==='ready'){if(g.status!=='lobby')throw Error('Match already started');p.ready=!p.ready;}
  else if(a.type==='config'){requireHost();if(g.status!=='lobby')throw Error('Match already started');const x=a.data||{};if(x.size===40||x.size===52)g.config.size=x.size;if(x.theme==='thane'||x.theme==='london')g.config.theme=x.theme;if(Number.isInteger(x.auctionApproval)&&x.auctionApproval>=1&&x.auctionApproval<=100)g.config.auctionApproval=x.auctionApproval;if([2_000_000,3_000_000,4_000_000,5_000_000].includes(x.debtLimit))g.config.debtLimit=x.debtLimit;
  if([1,2,3,4,5,6].includes(x.negotiationInterval))g.config.negotiationInterval=x.negotiationInterval;
  if(['host','rounds','sellout'].includes(x.ending))g.config.ending=x.ending;
  if([6,9,12,15,18,24].includes(x.finalRound))g.config.finalRound=x.finalRound;if([12000000,15000000].includes(x.startingBalance))g.config.startingBalance=x.startingBalance;if([0,500000,1000000,2000000,3000000,5000000].includes(x.incomeTax))g.config.incomeTax=x.incomeTax;if([0,500000,1000000,2000000,3000000,5000000].includes(x.superTax))g.config.superTax=x.superTax;if(Number.isInteger(x.maxPlayers)&&x.maxPlayers>=2&&x.maxPlayers<=10&&x.maxPlayers>=g.players.length)g.config.maxPlayers=x.maxPlayers;if(g.players.some(q=>q.id===x.banker))g.config.banker=x.banker;}
- else if(a.type==='start'){requireHost();if(g.status!=='lobby'||g.players.length<2||g.players.some(q=>!q.ready))throw Error('Need 2–10 ready players');g.status='playing';g.players.forEach(q=>{q.cash=g.config.startingBalance;q.position=0;q.jail=0;});note(g,'The match begins.');}
  else if(a.type==='roll'){
    requireTurn();
    if(g.status!=='playing'||g.phase!=='roll')throw Error('Cannot roll now');
@@ -257,7 +290,7 @@ export function act(source:Game,actor:string,a:Action,rollDice=()=>[1+Math.floor
        const winner=lookupPlayer(g,auction.leader),seller=auction.seller?lookupPlayer(g,auction.seller):null;
        if(balance(g,winner)<auction.bid||seller&&(g.ownership[space.id]!==seller.id||pledged(g,space.id)))throw Error('The auction terms changed');
        changeCash(g,winner,-auction.bid);
-       if(seller)changeCash(g,seller,auction.bid);
+       if(seller){creditPropertyIncome(g,seller,auction.bid,space.id,'proceeds',text=>note(g,text));endPropertyShares(g,space.id);}
        g.ownership[space.id]=winner.id;
        recordPurchase(g,space.id);
        note(g,`${winner.name} won ${name(space,g.config.theme)}.`);
@@ -270,6 +303,11 @@ export function act(source:Game,actor:string,a:Action,rollDice=()=>[1+Math.floor
  else if(a.type==='end'){requireTurn();requireClear();if(g.phase!=='end'||g.pending)throw Error('Resolve your turn first');if(g.extraRoll&&!p.bankrupt){g.phase='roll';g.extraRoll=false;g.lastRoll=null;}else next(g);finishIfNeeded(g);}
  else if(a.type==='useCard'){requireTurn();if(!p.jail||!p.freeCard||g.phase!=='roll')throw Error('No jail release card available');p.freeCard--;p.jail=0;note(g,`${p.name} used a jail release card.`);}
  else if(a.type==='continue'){
+   if(g.phase==='negotiation'&&a.data?.ready===false){
+     e.ready=e.ready.filter(id=>id!==actor);
+     g.version++;
+     return g;
+   }
    if(g.phase!=='negotiation'||g.pending||e.debts.length||e.agreements.some(a=>a.status==='pending'))throw Error('Resolve pending transactions first');
    if(!e.ready.includes(actor))e.ready.push(actor);
    if(g.players.every(x=>x.bankrupt||e.ready.includes(x.id))){
@@ -313,7 +351,7 @@ export function act(source:Game,actor:string,a:Action,rollDice=()=>[1+Math.floor
    e.chat.push({id:`chat:${g.version}`,from:actor,text:message});
    e.chat=e.chat.slice(-80);
  }
- else if(a.type==='finish'){requireHost();if(g.status!=='playing')throw Error('No active match');finishIfNeeded(g,true);}
+
  else throw Error('Unknown action');
  if(a.type!=='chat'&&a.type!=='roll'&&g.phase!=='move')finishIfNeeded(g);
  g.version++;return g;

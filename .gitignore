@@ -4,3 +4,7 @@ data/
 .env
 *.log
 *.tsbuildinfo
+hosting/bin/
+/Property Nights.exe
+/hosting/auth-site/public/config.json
+/hosting/auth-site/.firebase/

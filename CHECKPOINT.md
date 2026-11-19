@@ -1,5 +1,14 @@
 # Property Nights checkpoint — 2026-11-17
 
+## WP-3 implementation checkpoint — 2026-11-19
+
+- Added ten recolorable tokens, saved display and motion preferences, a six-action dock, a sortable two-column deed collection, enlarged deeds, filtered activity, and an agreement dashboard. Preserved the existing game data and board spaces.
+- Server enforces up to three valid proposal initiations, signatures tied to a specific revision, unanimous readiness, combined consideration, secured player loans, and automatic collected-rent or immediate sale-proceeds splits. Coalition cash pooling and deed titles follow the original rules. Per-asset contributions and contract-level payment ledgers remain open.
+- Production build and 27 tests passed. Two-client and three-client smoke programs passed. Browser checks covered classic Thane and extended London, Low zoom at phone width, buying Whitechapel Road, and reopening its deed after reload. Fixed an uncentered deed dialog and horizontal header overflow. Catch-up is integrated and still needs browser verification with missed events.
+- Built the Windows launcher and desktop shortcut. Hosting process correctly stopped when the hosted sign-in page was absent. Firebase project and web app exist on Spark. Google provider still needs the owner-approved support email and the Firebase CLI still needs authorization before deployment. Public HTTPS invites and public Google login remain unverified.
+- Exact next steps: rebuild the visual shell against the correction brief, compare the approved concept once attached, then complete the Firebase deploy and test a new public invitation with two Google accounts.
+- Live balance at this checkpoint was 2,303.53351 Codex credits. Recheck before continuing and stop implementation at 2,100.
+
 ## WP-2
 
 - Added persistent roll-then-tap movement in all graphics modes, six distinct original token models, revised miniature estates and railways, and responsive board and agreement controls.

@@ -54,6 +54,83 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @keyframes table-flash{from{opacity:0;transform:translate(-50%,-10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-width:720px){.transaction-flash{top:67px;font-size:.82rem;padding:9px 13px}}
 .board-view{position:relative}
+@media(min-width:721px){.board-view .board-shell{height:clamp(420px,60dvh,680px)}}
+.round-medallion{align-self:center;white-space:nowrap;font-weight:800;padding:10px;border-radius:8px;background:#603e32;color:#fff0cf}
+.finance-history{display:grid;gap:7px;margin-top:14px}
+.finance-history label{margin:0}
+.finance-history select{font-size:.76rem;padding:6px}
+.finance-history ol{list-style:none;margin:0;padding:0;max-height:15rem;overflow:auto;overscroll-behavior:contain}
+.finance-history li{font-size:.75rem;border-bottom:1px solid #b7956540;padding:7px 0}
+.catchup-panel{margin:0 0 12px;padding:8px 14px;border:1px solid #b99558;border-radius:12px;background:#543b2b;color:#fff1d4;font-size:.86rem}
+.catchup-panel>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.catchup-panel h3{margin:0}
+.catchup-panel button{padding:3px 10px}
+.catchup-panel ul{margin:5px 0;padding-left:20px}
+.table-dock{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:14px 0 4px}
+.table-dock button{height:66px;display:grid;place-content:center;justify-items:center;gap:4px;padding:5px;font-size:1.15rem;border:1px solid #8d7255;border-radius:10px;background:linear-gradient(145deg,#344b3b,#23332d);box-shadow:0 3px #1e231d;color:#fff1d4}
+.table-dock button:first-child{background:linear-gradient(#f1d39b,#c99a60);color:#2f211b}
+.table-dock button span{font-size:.72rem;text-transform:uppercase;font-weight:850;letter-spacing:.035em}
+.deed-toolbar,.deed-collection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.deed-toolbar{margin-bottom:14px}
+.deed-toolbar label{color:inherit}
+.deed-toolbar select{width:100%;margin-top:4px}
+.deed-collection>p{grid-column:1/-1;text-align:center;padding:20px 0;margin:0}
+.collectible-deed{display:grid;min-width:0;overflow:hidden;gap:7px;text-align:left;padding:0 12px 13px;background:linear-gradient(130deg,#fff7e0,#eee0bd);color:#302622;border:3px solid #8e694e;border-radius:10px;font-size:.83rem}
+.collectible-deed:hover:not(:disabled){background:#fff1d0;color:#302622;border-color:#b6874e;transform:translateY(-2px)}
+.collectible-deed.complete-set{border-color:#bd9151;box-shadow:inset 0 0 0 2px #fbdf96,0 3px 0 #634831}
+.collectible-band{display:block;height:12px;margin:0 -12px 4px}
+.collectible-title{font:700 clamp(.98rem,2vw,1.38rem) Georgia,serif;line-height:1.15}
+.collectible-deed .deed-art{height:87px;width:100%;margin:0;object-fit:contain}
+.special-deed-art{display:grid;place-items:center;min-height:55px;font-size:2rem;color:#326c65}
+.foreground-deed{padding:0;max-height:min(90dvh,820px);max-width:min(570px,calc(100vw - 24px));width:100%;border:3px solid #92704c;animation:deed-rise .23s ease-out}
+.foreground-deed,.preference-sheet{position:fixed;inset:0;margin:auto}
+.preference-sheet{max-height:90dvh}
+.foreground-deed::backdrop,.preference-sheet::backdrop{background:#120d10b8}
+.foreground-deed>section{padding:24px}
+.foreground-deed .deed-band{margin:-24px -24px 16px}
+.foreground-deed .deed-grid{display:block}
+.foreground-deed .deed-grid>div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #a9956f50}
+.foreground-deed dd{margin:0;font-weight:750;text-align:right}
+.foreground-deed button.primary{margin-right:5px}
+.miniature-showcase{height:150px;background:radial-gradient(ellipse,#f4e8c7,#bfa57a);border:1px solid #a58b62;border-radius:12px;overflow:hidden}
+@keyframes deed-rise{from{opacity:0;transform:translateY(18px) scale(.93)}to{opacity:1;transform:none}}
+.preference-sheet label{display:block;margin:8px 0;font-weight:700}
+.preference-sheet label select,.preference-sheet label input{width:100%}
+.token-palette{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0}
+.token-palette button{padding:0;width:30px;height:30px;border:2px solid #754c39;border-radius:50%}
+.token-palette button[aria-pressed=true]{outline:2px solid #e6aa5e;outline-offset:2px}
+.agreement-sides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.agreement-sides>span{display:flex;gap:5px;align-items:center;font-weight:800}
+.agreement-deed{display:block;border-left:6px solid;padding:4px 6px;color:#382720;background:#f4e5c4}
+.agreement-deed img{display:block;max-width:100%;height:40px}
+.proposal-form .contract-preview{padding:8px;border:1px solid #b28a59;border-radius:8px;background:#f4e3be;color:#37251f}
+.contract-preview h4{margin:0;color:inherit}
+.contract summary{cursor:pointer;color:inherit}
+.contract summary small{display:block;margin:3px 0}
+.app[data-motion=reduced] :is(.foreground-deed,.low-move-ring,.contracts .executed){animation:none}
+.app[data-appearance=normal]{background:#dfcfaf;color:#342721}
+.app[data-appearance=normal] :is(.panel,.hand,.roster-pill,.profile,.saved){background:#f4e5c6;color:#35281f;border-color:#a48964}
+.app[data-appearance=normal] :is(.panel,.hand,.roster-pill,.profile,.saved) :is(.eyebrow,small,p,label,h3){color:#4b3324}
+@media(prefers-color-scheme:light){
+  .app[data-appearance=device]{background:#dfcfaf;color:#342721}
+  .app[data-appearance=device] :is(.panel,.hand,.roster-pill,.profile,.saved){background:#f4e5c6;color:#35281f;border-color:#a48964}
+  .app[data-appearance=device] :is(.panel,.hand,.roster-pill,.profile,.saved) :is(.eyebrow,small,p,label,h3){color:#4b3324}
+}
+@media(max-width:720px){
+  .topbar{padding-inline:8px;gap:6px}
+  .topbar .brand{gap:4px;font-size:.73rem;line-height:1.08}
+  .topbar .brand small{display:none}
+  .topbar .brand-mark{font-size:1.25rem}
+  .top-actions{gap:4px}
+  .top-actions button{padding:5px;min-height:44px;line-height:1.05}
+  .room-code{margin:0;padding:4px;font-size:.61rem;letter-spacing:.03em}
+  .table-dock{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .table-dock button{height:52px}
+  .deed-collection,.deed-toolbar{gap:8px}
+  .collectible-deed{padding:0 7px 9px}
+  .collectible-band{margin:0 -7px 3px}
+  .collectible-deed .deed-art{height:66px}
+}
 .brand-home{color:inherit;text-decoration:none}
 .brand-home:hover .brand-mark{color:#ffe3a8}
 .brand-home:focus-visible{outline:2px solid #edcb87;outline-offset:4px;border-radius:4px}
