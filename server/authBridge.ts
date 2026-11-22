@@ -8,15 +8,14 @@ const certsUrl='https://www.googleapis.com/robot/v1/metadata/x509/securetoken@sy
 type Attempt={binding:string;room:string|null;expires:number;subject?:string;name?:string};
 
 export function installAuthBridge(app:Express,options:{
-  gameOrigin:string;room:(value:unknown)=>string|null;
+  gameOrigin:()=>string;room:(value:unknown)=>string|null;
   cookie:(request:Request,name:string)=>string|undefined;
   signIn:(response:Response,subject:string,name:string)=>void;
 }){
   const {gameOrigin}=options;
   const project=process.env.FIREBASE_PROJECT_ID;
   const rawKey=process.env.PN_BRIDGE_PRIVATE_KEY;
-  const tunnel=/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(gameOrigin);
-  if(!project||!/^[a-z][a-z0-9-]{4,29}$/.test(project)||!rawKey||!tunnel)return false;
+  if(!project||!/^[a-z][a-z0-9-]{4,29}$/.test(project)||!rawKey)return false;
   const broker='https://'+project+'.firebaseapp.com';
   const key=crypto.createPrivateKey({key:Buffer.from(rawKey,'base64'),type:'pkcs8',format:'der'});
   const attempts=new Map<string,Attempt>();
@@ -25,7 +24,13 @@ export function installAuthBridge(app:Express,options:{
   const cookieOptions={httpOnly:true,secure:true,sameSite:'lax' as const,path:'/api/auth/bridge'};
   const clean=()=>{for(const [id,item] of attempts)if(item.expires<=Date.now())attempts.delete(id)};
 
+  app.use('/api/auth/bridge',(req,res,next)=>{
+    const gameOrigin=options.gameOrigin();
+    if(!gameOrigin||req.get('host')!==new URL(gameOrigin).host)return res.sendStatus(404);
+    next();
+  });
   app.get('/api/auth/bridge/start',(req,res)=>{
+    const gameOrigin=options.gameOrigin();
     clean();
     if(attempts.size>=200)return res.status(429).send('Too many sign-in attempts. Try again shortly.');
     const state=crypto.randomBytes(24).toString('base64url');

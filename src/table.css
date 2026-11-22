@@ -63,8 +63,19 @@
 }
 .live-table .roster-pill .profile-avatar {font-size: .96rem; width: 25px; height: 25px}
 .live-table .roster-pill b {display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .77rem}
-.live-table .roster-pill small {display: block; color: var(--quiet); font-size: .66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
+.app.live-table .roster-strip .roster-pill small {display: block; color: #ecdec5; font-size: .66rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap}
 .live-table .roster-pill>div {min-width: 0}
+.live-table .roster-worth {
+  min-height: 0;
+  border: 0;
+  padding: 2px 0;
+  color: #f5d69d;
+  background: transparent;
+  font-size: .68rem;
+  text-align: left;
+  text-decoration: underline;
+  white-space: nowrap;
+}
 .live-table .game-grid {
   display: grid;
   grid-template-columns: minmax(205px,.95fr) minmax(0,3.45fr) minmax(235px,1.04fr);

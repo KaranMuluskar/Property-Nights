@@ -1,6 +1,6 @@
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {colors,money,name,type Space} from '../shared/board.js';
-import {collateralValue,pledged} from '../shared/economy.js';
+import {bankValueDetails,collateralValue,pledged} from '../shared/economy.js';
 import {ownedGroup,type Game} from '../shared/game.js';
 import {locationSvg} from './locationArt.js';
 
@@ -54,6 +54,11 @@ export function DeedDialog({space,g,onClose,onBuild,onTrade,showModel,motion,bui
   const rows:[string,string][]=[];
   if(space.price){
     rows.push(['Purchase price',money(space.price)],['Mortgage reference',money(collateralValue(space))],['Current status',pledged(g,space.id)?'Pledged':'Clear']);
+    if(owner){
+      const value=bankValueDetails(g,space);
+      rows.push(['Bank sale base · '+value.baseRate+'%',money(value.base)],['Development premium · '+value.developmentRate+'%',money(value.development)],
+        ['Bank sale proceeds',pledged(g,space.id)?'Release collateral first':money(value.total)]);
+    }
   }
   space.rents?.forEach((value,level)=>rows.push([['Base rent','One house','Two houses','Three houses','Four houses','Hotel rent'][level],money(value)]));
   if(space.kind==='rail')[250000,500000,1000000,2000000].forEach((value,i)=>rows.push(['Stations owned · '+(i+1),money(value)]));

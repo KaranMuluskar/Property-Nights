@@ -6,13 +6,15 @@ export const coalitionSplits=[50,60,70,75,80] as const;
 export const INITIATIONS_PER_SESSION=3;
 export type Concession = {payer:string;owner:string;property?:string;percent:number;rounds:number};
 export type RevenueShare={property:string;owner:string;recipient:string;percent:number;rounds:number;category:'rent'|'proceeds'};
-type ExchangeSide={cash:number;property?:string};
+type ExchangeSide={cash:number;property?:string;properties?:string[]};
+type PersonalLoan={principal:number;feePercent:number;instalments:number;borrower:string;collateral?:string[]};
+export const exchangeDeeds=(side:ExchangeSide)=>side.properties??(side.property?[side.property]:[]);
 export type Terms =
   | {kind:'sale';property:string;swap?:string;cash:number;deferred:number;instalments:number;discount?:Concession}
   | {kind:'rent';discount:Concession}
   | {kind:'revenue';share:RevenueShare}
-  | {kind:'combined';give:ExchangeSide;receive:ExchangeSide;discount?:Concession;share?:RevenueShare}
-  | {kind:'loan';principal:number;feePercent:number;instalments:number;borrower:string;discount?:Concession;collateral?:string[]}
+  | {kind:'combined';give:ExchangeSide;receive:ExchangeSide;discount?:Concession;share?:RevenueShare;loan?:PersonalLoan}
+  | ({kind:'loan';discount?:Concession}&PersonalLoan)
   | {kind:'bankLoan';principal:number;preset:'fast'|'flexible';collateral:string[]}
   | {kind:'coalition';split:typeof coalitionSplits[number]}
   | {kind:'dissolve'}
@@ -84,10 +86,54 @@ export function recordPurchase(g:Game,id:string){
   if(e.reserves)delete e.reserves[id];
 }
 
-export function bankValue(g:Game,space:Space){
-  const soldOut=board(g.config.size).filter(s=>s.price).every(s=>g.economy?.everBought.includes(s.id));
+function bankSaleBaseRate(g:Game){
+  const bought=new Set(g.economy?.everBought);
+  return board(g.config.size).every(s=>!s.price||bought.has(s.id))?125:75;
+}
+
+function deedValue(g:Game,space:Space,baseRate:number){
   const level=g.buildings[space.id]??0;
-  return Math.floor(space.price!*((soldOut?125:75)+(level===5?75:level>0?50:0))/100);
+  const developmentRate=level===5?75:level>0?50:0;
+  const base=Math.floor(space.price!*baseRate/100);
+  const total=Math.floor(space.price!*(baseRate+developmentRate)/100);
+  return {baseRate,developmentRate,base,development:total-base,total};
+}
+
+export const bankValueDetails=(g:Game,space:Space)=>deedValue(g,space,bankSaleBaseRate(g));
+export const bankValue=(g:Game,space:Space)=>bankValueDetails(g,space).total;
+
+export function playerWealth(g:Game,p:Player){
+  const group=groupOf(g,p.id), e=g.economy;
+  const includes=(id:string|null)=>id!==null&&sameUnit(g,p.id,id);
+  const share=(amount:number)=>{
+    if(!group)return amount;
+    const first=Number(BigInt(amount)*BigInt(group.split)/100n);
+    return p.id===group.members[0]?first:amount-first;
+  };
+  let base=0,development=0,receivables=0,mortgages=0,loans=0,payments=0;
+  const baseRate=bankSaleBaseRate(g);
+  for(const space of board(g.config.size)){
+    if(!includes(g.ownership[space.id]??null))continue;
+    const value=deedValue(g,space,baseRate);
+    base+=value.base;development+=value.development;
+  }
+  for(const loan of e?.loans??[]){
+    if(includes(loan.borrower)&&!includes(loan.lender)){
+      if(loan.lender===null)mortgages+=loan.remaining;
+      else loans+=loan.remaining;
+    }else if(includes(loan.lender)&&!includes(loan.borrower))receivables+=loan.remaining;
+  }
+  for(const debt of e?.debts??[]){
+    if(debt.loan)continue; // The installment is already included in the loan balance.
+    if(includes(debt.from)&&!includes(debt.to))payments+=debt.amount;
+    else if(includes(debt.to)&&!includes(debt.from))receivables+=debt.amount;
+  }
+  const cash=share(balance(g,p));
+  base=share(base);development=share(development);receivables=share(receivables);
+  mortgages=share(mortgages);loans=share(loans);payments=share(payments);
+  return {cash,base,development,receivables,mortgages,loans,payments,
+    split:group?(p.id===group.members[0]?group.split:100-group.split):null,
+    total:cash+base+development+receivables-mortgages-loans-payments};
 }
 
 export function sellToBank(g:Game,actor:Player,id:string,log:(text:string)=>void){
@@ -150,7 +196,40 @@ export function discountRent(g:Game,amount:number,payer:string,owner:string,prop
 }
 
 export const bankPresets={fast:{installments:3,fee:10},flexible:{installments:6,fee:20}};
+export const bankPlans=[1,2,3,4,5,6,8,10] as const;
 export const collateralValue=(space:Space)=>Math.floor(space.price!/2);
+export const installmentDue=(loan:Loan)=>loan.installments<=1?loan.remaining:Math.min(loan.emi,loan.remaining);
+
+export function bankSchedule(principal:number,crossings:number){
+  if(!bankPlans.some(plan=>plan===crossings))throw Error('Choose a supported repayment plan');
+  if(!Number.isSafeInteger(principal)||principal<1||principal>100_000_000)throw Error('Enter a positive whole currency amount up to 100M');
+  const rate=crossings<=3?10:20;
+  const interest=Math.ceil(principal*rate/100);
+  const total=principal+interest;
+  const regular=Math.floor(total/crossings);
+  if(!regular)throw Error('Choose fewer installments or raise the principal');
+  return {rate,interest,total,regular,final:total-regular*(crossings-1)};
+}
+
+export function retireBankApprovals(g:Game){
+  for(const offer of g.economy?.agreements??[]){
+    if(offer.status==='pending'&&offer.terms.kind==='bankLoan')offer.status='declined';
+  }
+}
+
+export function issueBankLoan(g:Game,p:Player,data:{principal:number;crossings:number;collateral:string[]},log:(line:string)=>void){
+  if(g.pending?.type==='auction')throw Error('Finish the active auction before applying');
+  const e=economy(g);
+  if(e.debts.some(debt=>debt.loan&&sameUnit(g,p.id,debt.from)))throw Error('Settle overdue loan installments before taking another loan');
+  if(!Array.isArray(data?.collateral)||!data.collateral.every(id=>typeof id==='string'))throw Error('Choose owned collateral deeds');
+  const limit=mortgageLimit(g,p.id,data.collateral);
+  const schedule=bankSchedule(data.principal,data.crossings);
+  if(data.principal>limit)throw Error('The principal exceeds the collateral limit of '+limit.toLocaleString());
+  changeCash(g,p,data.principal);
+  e.loans.push({id:`bank:${g.version}`,borrower:p.id,lender:null,remaining:schedule.total,installments:data.crossings,emi:schedule.regular,collateral:[...data.collateral],origin:'bank'});
+  e.ready=[];
+  log(`The bank approved ${p.name}'s loan of ${data.principal.toLocaleString()}. Repay ${schedule.total.toLocaleString()} over ${data.crossings} GO crossings.`);
+}
 
 function positive(value:unknown,min=0,max=Number.MAX_SAFE_INTEGER):number{
   if(typeof value!=='number'||!Number.isSafeInteger(value)||value<min||value>max)throw Error('Enter a valid whole currency amount or count');
@@ -190,6 +269,15 @@ function settlementDebt(g:Game,id:string,debtor:string,approver:string){
   return debt;
 }
 
+function personalLoan(g:Game,from:string,to:string,value:any):PersonalLoan{
+  const borrower=value.borrower??to;
+  if(borrower!==from&&borrower!==to)throw Error('Choose a borrower on this agreement');
+  const collateral=Array.isArray(value.collateral)?value.collateral.map(String):[];
+  const limit=collateral.length?mortgageLimit(g,borrower,collateral):100_000_000;
+  const feePercent=value.interestRate===undefined?positive(value.feePercent,0,25):positive(value.interestRate,1,25);
+  return {principal:positive(value.principal,1,limit),feePercent,instalments:positive(value.instalments,1,30),borrower,collateral};
+}
+
 export function normalizeTerms(g:Game,from:string,to:string,value:any):Terms{
   if(!value||typeof value!=='object')throw Error('Specify agreement terms');
   const discount=value.discount?validateDiscount(g,value.discount,from,to):undefined;
@@ -207,16 +295,26 @@ export function normalizeTerms(g:Game,from:string,to:string,value:any):Terms{
         if(!share)throw Error('Choose a revenue clause');
         return {kind:'revenue',share};
       }
-      const side=(raw:any):ExchangeSide=>({cash:positive(raw?.cash??0),property:raw?.property?deed(g,String(raw.property)).id:undefined});
+      const side=(raw:any):ExchangeSide=>{
+        const ids=Array.isArray(raw?.properties)?raw.properties:raw?.property?[raw.property]:[];
+        const properties=ids.map((id:unknown)=>deed(g,String(id)).id) as string[];
+        return {cash:positive(raw?.cash??0),properties};
+      };
       const give=side(value.give),receive=side(value.receive);
-      if(!give.property&&!receive.property&&!give.cash&&!receive.cash&&!share&&!discount)throw Error('Add at least one term');
+      const offered=[...exchangeDeeds(give),...exchangeDeeds(receive)];
+      if(new Set(offered).size!==offered.length)throw Error('A deed can be offered only once');
+      const loan=value.loan?personalLoan(g,from,to,value.loan):undefined;
+      if(loan?.collateral?.some(id=>offered.includes(id)))throw Error('An exchanged deed cannot also secure the loan');
+      if(!offered.length&&!give.cash&&!receive.cash&&!share&&!discount&&!loan)throw Error('Add at least one term');
+      const valueOf=(out:ExchangeSide)=>exchangeDeeds(out).reduce((sum,id)=>sum+(deed(g,id).price??0),0);
       const validatePrice=(out:ExchangeSide,incoming:ExchangeSide)=>{
-        if(!out.property)return;
-        const gross=Math.max(0,incoming.cash-out.cash)+(incoming.property?deed(g,incoming.property).price!:0);
-        if(gross>deed(g,out.property).price!*2)throw Error('Private sale consideration exceeds 200% of the deed price');
+        const outgoing=valueOf(out);
+        if(!outgoing)return;
+        const gross=Math.max(0,incoming.cash-out.cash)+valueOf(incoming);
+        if(gross>outgoing*2)throw Error('Private sale consideration exceeds 200% of the offered deed value');
       };
       validatePrice(give,receive);validatePrice(receive,give);
-      return {kind:'combined',give,receive,discount,share};
+      return {kind:'combined',give,receive,discount,share,loan};
     }
     case 'sale':{
       const property=deed(g,String(value.property)),swap=value.swap?deed(g,String(value.swap)):undefined;
@@ -227,20 +325,8 @@ export function normalizeTerms(g:Game,from:string,to:string,value:any):Terms{
     case 'rent':
       if(!discount)throw Error('Choose a rent concession');
       return {kind:'rent',discount};
-    case 'loan':{
-      const borrower=value.borrower??to;
-      if(borrower!==from&&borrower!==to)throw Error('Choose a borrower on this agreement');
-      const collateral=Array.isArray(value.collateral)?value.collateral.map(String):[];
-      const limit=collateral.length?mortgageLimit(g,borrower,collateral):100_000_000;
-      const feePercent=value.interestRate===undefined?positive(value.feePercent,0,25):positive(value.interestRate,1,25);
-      return {kind:'loan',principal:positive(value.principal,1,limit),feePercent,instalments:positive(value.instalments,1,30),borrower,discount,collateral};
-    }
-    case 'bankLoan':{
-      if(to!==g.config.banker||(value.preset!=='fast'&&value.preset!=='flexible'))throw Error('Select the banker and a repayment preset');
-      const collateral=Array.isArray(value.collateral)?value.collateral.slice(0,40).map(String):[];
-      const principal=positive(value.principal,1,mortgageLimit(g,from,collateral));
-      return {kind:'bankLoan',principal,preset:value.preset,collateral};
-    }
+    case 'loan':return {kind:'loan',...personalLoan(g,from,to,value),discount};
+    case 'bankLoan':throw Error('Apply directly in the Bank panel');
     case 'coalition':
       if(!coalitionSplits.some(split=>split===value.split))throw Error('Choose a coalition split');
       return {kind:'coalition',split:value.split};
@@ -259,8 +345,15 @@ export function normalizeTerms(g:Game,from:string,to:string,value:any):Terms{
 export function executeAgreement(g:Game,agreement:Agreement,log?:(text:string)=>void){
   const {from,to,terms,id}=agreement;
   const a=lookupPlayer(g,from),b=lookupPlayer(g,to),e=economy(g);
+  const fundLoan=(loan:PersonalLoan)=>{
+    if(sameUnit(g,from,to))throw Error('Choose a borrower outside your coalition');
+    const [lender,borrower]=loan.borrower===from?[b,a]:[a,b];
+    if(loan.collateral?.length&&mortgageLimit(g,borrower.id,loan.collateral)<loan.principal)throw Error('Collateral is no longer available');
+    transfer(g,lender,borrower,loan.principal);
+    newLoan(g,id,borrower.id,lender.id,Math.ceil(loan.principal*(100+loan.feePercent)/100),loan.instalments,loan.collateral);
+  };
   const resultingOwner=(property:string)=>{
-    if(terms.kind==='combined')return terms.give.property===property?to:terms.receive.property===property?from:g.ownership[property];
+    if(terms.kind==='combined')return exchangeDeeds(terms.give).includes(property)?to:exchangeDeeds(terms.receive).includes(property)?from:g.ownership[property];
     if(terms.kind==='sale')return terms.property===property?to:terms.swap===property?from:g.ownership[property];
     return g.ownership[property];
   };
@@ -278,19 +371,44 @@ export function executeAgreement(g:Game,agreement:Agreement,log?:(text:string)=>
     case 'combined':{
       if(sameUnit(g,from,to))throw Error('Choose a player outside your coalition');
       const {give,receive}=terms;
-      for(const [side,party] of [[give,a],[receive,b]] as const){
-        if(side.property&&(g.ownership[side.property]!==party.id||pledged(g,side.property)))throw Error('An offered deed is unavailable');
-        if(balance(g,party)<side.cash)throw Error('Insufficient available cash');
+      const given=exchangeDeeds(give),received=exchangeDeeds(receive);
+      for(const [offered,party,cash] of [[given,a,give.cash],[received,b,receive.cash]] as const){
+        if(offered.some(id=>g.ownership[id]!==party.id||pledged(g,id)))throw Error('An offered deed is unavailable');
+        if(cash&&balance(g,party)<cash)throw Error('Insufficient available cash');
       }
-      for(const [side,payer,payee,property] of [[give,a,b,receive.property],[receive,b,a,give.property]] as const){
+      for(const [side,payer,payee,properties] of [[give,a,b,received],[receive,b,a,given]] as const){
         if(side.cash){
           changeCash(g,payer,-side.cash);
-          if(property)creditPropertyIncome(g,payee,side.cash,property,'proceeds',log);
+          if(properties.length){
+            const deeds=properties.map(id=>deed(g,id));
+            const total=deeds.reduce((sum,item)=>sum+item.price!,0);
+            let paid=0,weight=0;
+            for(const item of deeds){
+              weight+=item.price!;
+              const through=Number(BigInt(side.cash)*BigInt(weight)/BigInt(total));
+              creditPropertyIncome(g,payee,through-paid,item.id,'proceeds',log);
+              paid=through;
+            }
+          }
           else changeCash(g,payee,side.cash);
         }
       }
-      if(give.property){endPropertyShares(g,give.property);g.ownership[give.property]=to;}
-      if(receive.property){endPropertyShares(g,receive.property);g.ownership[receive.property]=from;}
+      for(const [properties,owner] of [[given,to],[received,from]] as const){
+        for(const property of properties){endPropertyShares(g,property);g.ownership[property]=owner;}
+      }
+      if(terms.loan)fundLoan(terms.loan);
+      for(const [player,properties,cash] of [[a,given,give.cash],[b,received,receive.cash]] as const){
+        const items=properties.map(property=>name(deed(g,property),g.config.theme));
+        if(cash)items.push(cash.toLocaleString()+' cash');
+        if(items.length)log?.(player.name+' gave '+items.join(', ')+' in the signed agreement.');
+      }
+      if(terms.loan){
+        const loan=terms.loan;
+        const security=loan.collateral?.map(property=>name(deed(g,property),g.config.theme)).join(', ');
+        log?.(`${lookupPlayer(g,loan.borrower).name} borrowed ${loan.principal.toLocaleString()} at ${loan.feePercent}% for ${loan.instalments} GO crossings in the signed agreement.${security?' Collateral: '+security+'.':''}`);
+      }
+      if(discount)log?.(`Signed agreement: ${lookupPlayer(g,discount.payer).name} receives ${discount.percent}% off ${discount.property?name(deed(g,discount.property),g.config.theme):lookupPlayer(g,discount.owner).name+'’s deeds'} for ${discount.rounds} rounds.`);
+      if(share)log?.(`Signed agreement: ${lookupPlayer(g,share.recipient).name} receives ${share.percent}% of ${name(deed(g,share.property),g.config.theme)} ${share.category} for up to ${share.rounds} rounds.`);
       break;
     }
     case 'sale':{
@@ -306,21 +424,10 @@ export function executeAgreement(g:Game,agreement:Agreement,log?:(text:string)=>
       break;
     }
     case 'loan':{
-      if(sameUnit(g,from,to))throw Error('Choose a borrower outside your coalition');
-      const [lender,borrower]=terms.borrower===from?[b,a]:[a,b];
-      if(terms.collateral?.length&&mortgageLimit(g,borrower.id,terms.collateral)<terms.principal)throw Error('Collateral is no longer available');
-      transfer(g,lender,borrower,terms.principal);
-      newLoan(g,id,borrower.id,lender.id,Math.ceil(terms.principal*(100+terms.feePercent)/100),terms.instalments,terms.collateral);
+      fundLoan(terms);
       break;
     }
-    case 'bankLoan':{
-      if(g.config.banker!==to||terms.principal>mortgageLimit(g,from,terms.collateral))throw Error('Collateral or banker changed');
-      const {installments,fee}=bankPresets[terms.preset];
-      changeCash(g,a,terms.principal);
-      newLoan(g,id,from,null,Math.ceil(terms.principal*(100+fee)/100),installments,terms.collateral);
-      log?.(`${b.name} authorized a bank loan of ${terms.principal.toLocaleString()} to ${a.name}.`);
-      break;
-    }
+    case 'bankLoan':throw Error('Apply directly in the Bank panel');
     case 'coalition':
       if(groupOf(g,from)||groupOf(g,to))throw Error('One player already belongs to a coalition');
       if(a.cash<0||b.cash<0||e.debts.some(d=>d.from===from||d.from===to))throw Error('Settle current debts before forming a coalition');
@@ -359,15 +466,19 @@ export function executeAgreement(g:Game,agreement:Agreement,log?:(text:string)=>
 export function charge(g:Game,from:Player,to:Player|null,amount:number,reason:string,log:(text:string)=>void,loan?:string,property?:string){
   if(amount<=0||to&&sameUnit(g,from.id,to.id))return;
   const e=economy(g);
-  if(balance(g,from)<amount){
+  const projected=balance(g,from)-amount;
+  const floor=-(g.config.debtLimit??2_000_000);
+  if(projected<0&&(!property||projected<floor)){
     e.debts.push({id:`${g.version}:${e.debts.length}`,from:from.id,to:to?.id??null,amount,reason,loan,property});
-    log(`${from.name} needs to settle ${amount.toLocaleString()} for ${reason}.`);
+    const shortfall=property?` Paying now would leave ${projected.toLocaleString()}, ${(floor-projected).toLocaleString()} below the credit floor.`:'';
+    log(`${from.name} needs to settle ${amount.toLocaleString()}${property?' rent':''} for ${reason}.${shortfall}`);
     return;
   }
-  transfer(g,from,property?null:to,amount);
+  if(property)changeCash(g,from,-amount);
+  else transfer(g,from,to,amount);
   if(property&&to)creditPropertyIncome(g,to,amount,property,'rent',log);
   if(loan)creditLoan(g,loan,amount);
-  log(`${from.name} paid ${amount.toLocaleString()}${to?' to '+to.name:''} — ${reason}.`);
+  log(`${from.name} paid ${amount.toLocaleString()}${property?' rent':''}${to?' to '+to.name:''} — ${reason}.${property?` Balance ${balance(g,from).toLocaleString()}.`:''}`);
 }
 
 function creditLoan(g:Game,id:string,amount:number){
@@ -383,8 +494,9 @@ export function collectInstallments(g:Game,p:Player,log:(text:string)=>void){
   for(const loan of e.loans){
     if(loan.borrower!==p.id||loan.remaining<=0||e.debts.some(d=>d.loan===loan.id))continue;
     const lender=g.players.find(q=>q.id===loan.lender&&!q.bankrupt)??null;
-    if(lender&&sameUnit(g,p.id,lender.id)){creditLoan(g,loan.id,Math.min(loan.emi,loan.remaining));continue;}
-    charge(g,p,lender,Math.min(loan.emi,loan.remaining),'loan installment',log,loan.id);
+    const due=installmentDue(loan);
+    if(lender&&sameUnit(g,p.id,lender.id)){creditLoan(g,loan.id,due);continue;}
+    charge(g,p,lender,due,'loan installment',log,loan.id);
   }
 }
 

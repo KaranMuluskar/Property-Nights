@@ -20,7 +20,9 @@ internal sealed class Launcher : Form
     private readonly ComboBox superTax = Selector("0K", "500K", "1M", "2M", "3M", "5M");
     private static readonly int[] Taxes = { 0, 500000, 1000000, 2000000, 3000000, 5000000 };
     private readonly ComboBox accounts = Selector();
-    private readonly TextBox resume = new TextBox();
+    private readonly ComboBox resume = Selector();
+    private readonly ComboBox boardSize = Selector("Automatic", "Classic · 40 spaces", "Extended · 52 spaces");
+    private readonly List<SavedMatch> savedMatches = new List<SavedMatch>();
     private readonly TextBox invite = new TextBox { ReadOnly = true, Dock = DockStyle.Fill };
     private readonly TextBox room = new TextBox { ReadOnly = true, Dock = DockStyle.Fill };
     private readonly ListBox players = new ListBox { Height = 85, Dock = DockStyle.Fill };
@@ -28,12 +30,14 @@ internal sealed class Launcher : Form
     private readonly Label board = new Label { AutoSize = true };
     private readonly Label connection = new Label { Text = "Server offline · HTTPS tunnel offline", AutoSize = true };
     private readonly Label match = new Label { AutoSize = true, MaximumSize = new Size(550, 0) };
+    private readonly Label participantCount = new Label { AutoSize = true };
     private readonly Button hostPlay = Button("Host & Play");
     private readonly Button hostOnly = Button("Host Only");
     private readonly Button start = Button("Start Match");
     private readonly Button finish = Button("End Match");
     private readonly Button open = Button("Open Game");
     private readonly Button stop = Button("Stop Hosting");
+    private readonly Button save = Button("Save Match");
     private readonly Button copyLink = Button("Copy Invite Link");
     private readonly Button copyCode = Button("Copy Room Code");
     private static readonly string[] EndingRules = {"host", "rounds", "sellout"};
@@ -51,7 +55,7 @@ internal sealed class Launcher : Form
     {
         Text = "Property Nights";
         MinimumSize = new Size(620, 650);
-        Size = new Size(675, 740);
+        Size = new Size(675, Math.Min(900, Screen.PrimaryScreen.WorkingArea.Height));
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(43, 28, 33);
         ForeColor = Color.FromArgb(249, 230, 195);
@@ -62,6 +66,8 @@ internal sealed class Launcher : Form
         RestoreSettings();
         UpdateBoard();
         seats.SelectedIndexChanged += (sender, e) => UpdateBoard();
+        boardSize.SelectedIndexChanged += (sender, e) => UpdateBoard();
+        accounts.SelectedIndexChanged += (sender, e) => RefreshSavedMatches();
         ending.SelectedIndexChanged += (sender, e) => finalRound.Enabled = ending.SelectedIndex == 1;
         finalRound.Enabled = ending.SelectedIndex == 1;
         var grid = new TableLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(26), ColumnCount = 2 };
@@ -71,7 +77,8 @@ internal sealed class Launcher : Form
         Wide(grid, title);
         Row(grid, "Map", map);
         Row(grid, "Players", seats);
-        Row(grid, "Board size", board);
+        Row(grid, "Board size", boardSize);
+        Wide(grid, board);
         Row(grid, "Starting funds (millions)", money);
         Row(grid, "Negative balance limit", debt);
         Row(grid, "Income Tax", incomeTax);
@@ -79,17 +86,18 @@ internal sealed class Launcher : Form
         Row(grid, "Match ending", ending);
         Row(grid, "Final table round", finalRound);
         Row(grid, "Google host profile", accounts);
-        Row(grid, "Resume with room code", resume);
-        Wide(grid, new Label { Text = "Negotiations open after each active player completes a lap. Three initiations per player.", AutoSize = true, MaximumSize = new Size(550, 0) });
+        Row(grid, "Resume Saved Match", resume);
+        Wide(grid, new Label { Text = "Host & Play uses one seat with the selected Google profile. Host Only leaves all player seats open.", UseMnemonic = false, AutoSize = true, MaximumSize = new Size(550, 0) });
         Wide(grid, Actions(hostPlay, hostOnly));
         Wide(grid, connection);
+        Wide(grid, status);
         Wide(grid, match);
         Row(grid, "Public HTTPS invite", invite);
         Row(grid, "Room code", room);
         Wide(grid, Actions(copyLink, copyCode, open));
-        Wide(grid, Actions(start, finish, stop));
+        Wide(grid, Actions(start, finish, save, stop));
+        Wide(grid, participantCount);
         Row(grid, "Participants", players);
-        Wide(grid, status);
         Controls.Add(grid);
         hostPlay.Click += (sender, e) => Host(false);
         hostOnly.Click += (sender, e) => Host(true);
@@ -99,6 +107,7 @@ internal sealed class Launcher : Form
                 Send(new { action = "finish" });
         };
         stop.Click += (sender, e) => Send(new { action = "stop" });
+        save.Click += (sender, e) => Send(new { action = "save" });
         open.Click += (sender, e) => OpenInvite();
         copyLink.Click += (sender, e) => Copy(invite.Text, "Invite link copied.");
         copyCode.Click += (sender, e) => Copy(room.Text, "Room code copied.");
@@ -106,16 +115,21 @@ internal sealed class Launcher : Form
         tips.SetToolTip(start, "At least two players must be seated and ready.");
         FormClosing += (sender, e) => { StoreSettings(); if (worker != null && !worker.HasExited) worker.StandardInput.Close(); };
         SetHosting(false);
+        RefreshSavedMatches();
         Shown += (sender, e) => StartWorker();
     }
 
     private void UpdateBoard()
     {
-        board.Text = seats.SelectedIndex <= 3 ? "Classic · 40 spaces" : "Extended · 52 spaces";
+        board.Text = boardSize.SelectedIndex == 0 ? "Automatic board: " + (SelectedBoardSize() == 40 ? "Classic · 40 spaces" : "Extended · 52 spaces") : "";
+    }
+    private int SelectedBoardSize()
+    {
+        return boardSize.SelectedIndex == 1 || (boardSize.SelectedIndex == 0 && seats.SelectedIndex <= 3) ? 40 : 52;
     }
     private ComboBox[] Settings()
     {
-        return new[] {map, seats, money, debt, incomeTax, superTax, ending, finalRound};
+        return new[] {map, seats, money, debt, incomeTax, superTax, ending, finalRound, boardSize};
     }
     private static string SettingsPath()
     {
@@ -159,7 +173,7 @@ internal sealed class Launcher : Form
     }
     private static Button Button(string label)
     {
-        return new Button { Text = label, AutoSize = true, Height = 36, BackColor = Color.FromArgb(229, 197, 139), ForeColor = Color.FromArgb(42, 29, 27), FlatStyle = FlatStyle.Flat };
+        return new Button { Text = label, UseMnemonic = false, AutoSize = true, Height = 36, BackColor = Color.FromArgb(229, 197, 139), ForeColor = Color.FromArgb(42, 29, 27), FlatStyle = FlatStyle.Flat };
     }
     private static FlowLayoutPanel Actions(params Button[] buttons)
     {
@@ -212,11 +226,12 @@ internal sealed class Launcher : Form
         hostPlay.Enabled = hostOnly.Enabled = false;
         status.Text = "Starting hosting…";
         var owner = accounts.SelectedItem as Account;
+        var saved = resume.SelectedItem as SavedMatch;
         Send(new { action = "host", settings = new {
-            theme = map.Text.ToLowerInvariant(), capacity = int.Parse(seats.Text), starting = int.Parse(money.Text),
+            theme = map.Text.ToLowerInvariant(), capacity = int.Parse(seats.Text), size = SelectedBoardSize(), starting = int.Parse(money.Text),
             debtLimit = (debt.SelectedIndex + 2) * 1000000, ending = EndingRules[ending.SelectedIndex], finalRound = int.Parse(finalRound.Text),
             incomeTax = Taxes[incomeTax.SelectedIndex], superTax = Taxes[superTax.SelectedIndex],
-            owner = owner == null ? "" : owner.Id, room = resume.Text.Trim(), hostOnly = only
+            owner = owner == null ? "" : owner.Id, room = saved == null ? "" : saved.Id, hostOnly = only
         }});
     }
     private void Send(object command)
@@ -240,22 +255,33 @@ internal sealed class Launcher : Form
         var data = json.Deserialize<Dictionary<string, object>>(line);
         if (data.ContainsKey("clear"))
         {
-            invite.Clear(); room.Clear(); players.Items.Clear(); match.Text = ""; SetHosting(false);
+            invite.Clear(); room.Clear(); players.Items.Clear(); match.Text = ""; participantCount.Text = ""; SetHosting(false);
         }
         if (data.ContainsKey("connection")) connection.Text = Convert.ToString(data["connection"]);
         if (data.ContainsKey("match")) match.Text = Convert.ToString(data["match"]);
+        if (data.ContainsKey("participantCount")) participantCount.Text = Convert.ToString(data["participantCount"]);
         if (data.ContainsKey("status")) status.Text = Convert.ToString(data["status"]);
         if (data.ContainsKey("error")) status.Text = Convert.ToString(data["error"]);
         if (data.ContainsKey("owners"))
         {
             var selected = accounts.SelectedItem as Account;
             var preferred = data.ContainsKey("owner") ? Convert.ToString(data["owner"]) : selected == null ? null : selected.Id;
+            var saved = resume.SelectedItem as SavedMatch;
             accounts.Items.Clear();
             foreach (Dictionary<string, object> owner in (IEnumerable)data["owners"])
                 accounts.Items.Add(new Account((string)owner["id"], (string)owner["name"]));
             for (var i = 0; i < accounts.Items.Count; i++)
                 if (((Account)accounts.Items[i]).Id == preferred) {accounts.SelectedIndex = i;break;}
             if (accounts.SelectedIndex < 0 && accounts.Items.Count > 0) accounts.SelectedIndex = 0;
+            RefreshSavedMatches(saved == null ? null : saved.Id);
+        }
+        if (data.ContainsKey("saves"))
+        {
+            var saved = resume.SelectedItem as SavedMatch;
+            savedMatches.Clear();
+            foreach (Dictionary<string, object> entry in (IEnumerable)data["saves"])
+                savedMatches.Add(new SavedMatch((string)entry["id"], (string)entry["host"], (string)entry["theme"], (string)entry["status"]));
+            RefreshSavedMatches(saved == null ? null : saved.Id);
         }
         if (data.ContainsKey("invite"))
         {
@@ -285,8 +311,30 @@ internal sealed class Launcher : Form
     private void SetHosting(bool hosting)
     {
         hostPlay.Enabled = hostOnly.Enabled = !hosting;
-        stop.Enabled = open.Enabled = copyCode.Enabled = copyLink.Enabled = hosting;
+        accounts.Enabled = resume.Enabled = !hosting;
+        save.Enabled = stop.Enabled = open.Enabled = copyCode.Enabled = copyLink.Enabled = hosting;
         start.Enabled = finish.Enabled = false;
+    }
+    private void RefreshSavedMatches(string preferred = null)
+    {
+        var selected = accounts.SelectedItem as Account;
+        resume.Items.Clear();
+        resume.Items.Add("New Match");
+        if (selected != null)
+            foreach (var save in savedMatches)
+                if (save.Host == selected.Id) resume.Items.Add(save);
+        resume.SelectedIndex = 0;
+        for (var i = 1; i < resume.Items.Count; i++)
+            if (((SavedMatch)resume.Items[i]).Id == preferred) { resume.SelectedIndex = i; break; }
+    }
+    private sealed class SavedMatch
+    {
+        public readonly string Id;
+        public readonly string Host;
+        private readonly string theme, status;
+        public SavedMatch(string id, string host, string theme, string status)
+        { Id = id; Host = host; this.theme = theme; this.status = status; }
+        public override string ToString() { return Id + " · " + theme + " · " + status; }
     }
     private sealed class Account
     {

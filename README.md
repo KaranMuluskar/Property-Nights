@@ -45,9 +45,13 @@ Set `BASE_URL=https://game.your-domain.com`, `DEV_AUTH=false`, and run `cloudfla
 
 ## Playing
 
-Sign in, choose a token, create a lobby, and share its invite. The host selects the board size, theme, taxes, auction threshold, negotiation interval, overdraft limit, and ending condition. After everyone readies, roll two server-generated dice. Tap the glowing token or choose **Move my token** to move by their sum. Only 6 + 6 earns an extra roll after resolving the landing. Unaffordable or declined purchases open a vote among the other active players. The default approval is 75%, rounded up in voter count. Bids use K or M.
+Sign in, choose a token, create a lobby, and share its invite. The host selects the board size, theme, taxes, overdraft limit, and ending condition. After everyone readies, roll two server-generated dice. Tap the glowing token or choose **Move my token** to move by their sum. Only 6 + 6 earns an extra roll after resolving the landing. Unaffordable or declined purchases open a vote among the other active players. More than half the eligible voters must approve. Bids use K or M.
 
-Use **Agreements** during negotiations or financial recovery. Sell eligible titles to the bank, propose signed trades and loans, auction a deed during negotiations, or arrange a settlement. The default negotiation interval is three complete table rounds. Unanimous readiness and cleared transactions resume turns. Loan installments are charged when a borrower passes GO. Solvent players and coalitions with no unpaid loans rank by deed count, cash, then asset value. See **Rules** in the game for the configured values.
+Use **Agreements** during negotiations or financial recovery. Sell eligible deeds to the bank, offer several deeds on either side of a signed trade, include a personal loan, or arrange a settlement. Negotiations open after every active player completes a physical lap and crosses GO. Unanimous readiness and cleared transactions resume regular turns.
+
+Use **Bank** for automatic loans against unpledged deeds, worth half their original purchase price as collateral. Repayment plans run for 1, 2, 3, 4, 5, 6, 8, or 10 GO crossings. Fixed interest is 10% for plans of up to 3 crossings and 20% for longer plans. Interest rounds up to whole currency units. The regular installments divide the total evenly in whole units, and the final installment collects the remainder. Personal loans still require both signatures.
+
+Bank-sale prices use 75% of the original deed price, rising to 125% once every deed has been bought. One to four houses add a flat 50% of the original price. A hotel adds 75%. The **Net worth** figures use those values, signed receivables, and outstanding liabilities. Contingent rent and revenue-sharing rights are excluded from the booked total.
 
 Click or tap any board tile or owned deed to inspect it. Drag to rotate and use scroll or pinch to zoom in 3D. Low has board zoom and drag panning. The six player tokens and miniature architecture are original procedural geometry produced for this project. No external models or textures are bundled.
 
@@ -57,4 +61,4 @@ The board uses original vector location artwork from `src/locationArt.ts`, print
 
 ## Scope and current limits
 
-Google OAuth integration is implemented but needs owner credentials for live verification. The public tunnel also needs owner setup. Loans, mortgages, negotiations, banker controls, coalitions, contracts and full liquidation are reserved for Work Package 2. Player images use built-in avatars or the Google photo; custom image upload is not implemented. Event cards have original text and deterministic cycling; illustrated card art and deeper animation polish remain for Work Package 3.
+For public sessions, use the Windows launcher's fixed-origin Google sign-in and temporary HTTPS tunnel. The launcher can host with or without taking a player seat, and resume a saved match with its original seats and rules. See [Windows hosting](hosting/README.md) for setup and hosting steps.

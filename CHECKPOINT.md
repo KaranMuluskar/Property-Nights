@@ -1,5 +1,17 @@
 # Property Nights checkpoint — 2026-11-17
 
+## WP-3 consolidated repairs — 2026-11-22
+
+- Rebuilt the Windows launcher. Host & Play reserves one seat for the selected Google profile. Host Only leaves all seats available. The local server must respond before a tunnel is started, and the launcher verifies the public sign-in endpoint and game page before opening a room. If the first route fails, the launcher requests one fresh route.
+- The launcher lists saved matches for the selected host. Save Match and Stop Hosting preserve the SQLite snapshot, and the in-game More menu has Save Match and Save & Exit. Resuming preserves the room, seats, rules, funds, loans, and turn state. Saved matches in progress require their original hosting mode.
+- The bank issues eligible loans automatically on 1, 2, 3, 4, 5, 6, 8, or 10 GO crossings. The fixed fee is 10% through three crossings and 20% for longer plans. Active legacy loans remain payable. Unsigned legacy bank approvals are closed. Personal loans still require signed agreements.
+- Multi-deed trades preserve signatures, revisions, ownership restrictions, and the private-sale cap. Combined agreements can include cash, rent concessions, revenue shares, and a personal loan secured by retained deeds. The bank-sale preview separates the base rate and development premium. The roster shows cash and book net worth for every player, with a breakdown.
+- Rent draws the full amount immediately within the configured credit floor. The move preview shows projected cash and any shortfall. Beyond the floor the full rent goes into recovery before any funds transfer.
+- Verified with isolated SQLite databases. The production build and 45 automated tests passed. Two Edge sessions checked profile review, moves, purchases, banking, loan reload and repayment, rent above and below the credit floor, two-for-one exchange and counteroffer, auction, net worth, and Save & Exit. The rebuilt launcher passed Host Only, 52-space setup, manual save, stop, and same-room resume. Public HTTPS and WebSockets passed with two test profiles, including Host & Play, Host Only, the fixed Google handoff, and identical player IDs and turn phase at a new hostname.
+- Injected a first-route failure in an isolated launcher worker. It requested exactly one replacement tunnel, and the replacement served the invitation over HTTPS.
+- Pending acceptance with the owner: sign in from a fresh Host & Play invite with the selected Google account, verify the existing profile and seat, then have a friend sign in from another network and join on a physical phone.
+- The current owner-directed reserve is 300 credits. Earlier credit figures and thresholds below are historical.
+
 ## WP-3 implementation checkpoint — 2026-11-19
 
 - Live repairs resumed from `c21b0f7` after the workstation restart. The `wp3-pre-live-repair` tag preserves that baseline. Tests used isolated copies or fixtures and left the real saved matches in place.

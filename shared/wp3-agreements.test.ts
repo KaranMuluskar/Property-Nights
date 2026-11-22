@@ -62,6 +62,28 @@ it('exchanges two deeds only after the recipient signs, with price and buildings
   expect(g.buildings['old-kent']).toBe(2);
 });
 
+it('counters two-for-one as one-for-two and transfers every deed and a separate secured loan atomically',()=>{
+  let g=setup();
+  g.ownership.whitechapel='a';
+  g.ownership.rail1='b';
+  g.ownership.bow='b';
+  const terms={kind:'combined',give:{properties:['old-kent','whitechapel']},receive:{properties:['rail1']}};
+  expect(()=>offer(g,'a','b',{...terms,give:{properties:['old-kent','old-kent']}})).toThrow(/only once/);
+  g=offer(g,'a','b',terms);
+  const original=g.economy!.agreements.at(-1)!;
+  const loan={borrower:'b',principal:200_000,feePercent:20,instalments:4,collateral:['bow']};
+  g=act(g,'b',{type:'respond',data:{id:original.id,counter:{terms:{...terms,give:terms.receive,receive:{...terms.give,cash:300_000},loan}}}});
+  expect(g.ownership).toMatchObject({'old-kent':'a',whitechapel:'a',rail1:'b',bow:'b'});
+  const id=g.economy!.agreements.at(-1)!.id;
+  const unavailable=act(g,'a',{type:'bankLoan',data:{principal:100_000,crossings:3,collateral:['old-kent']}});
+  expect(()=>act(unavailable,'a',{type:'respond',data:{id,accept:true}})).toThrow(/unavailable/);
+  expect(unavailable.ownership).toEqual(g.ownership);
+  g=act(JSON.parse(JSON.stringify(g)),'a',{type:'respond',data:{id,accept:true}});
+  expect(g.ownership).toMatchObject({'old-kent':'b',whitechapel:'b',rail1:'a',bow:'b'});
+  expect(g.economy!.loans[0]).toMatchObject({lender:'a',borrower:'b',remaining:240_000,installments:4,collateral:['bow']});
+  expect(g.players.map(p=>p.cash)).toEqual([11_500_000,12_500_000,12_000_000]);
+});
+
 it('applies a signed discount before splitting collected rent without increasing the money supply',()=>{
   let g=setup();
   const property='old-kent';
